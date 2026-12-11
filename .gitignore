@@ -1,0 +1,59 @@
+# Rust artifacts; Cargo.lock for this application should remain tracked.
+/target/
+**/*.rs.bk
+
+# Editor and OS transient files.
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+
+# Local configuration and private, unlicensed camera samples.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+/release-native/
+/tests/fixtures/private/
+/fixtures/private/
+
+# Generated portable app databases and their SQLite auxiliary/staging files.
+**/.turbocull.db*
+*.db
+*.sqlite
+*.sqlite3
+*.db-wal
+*.db-shm
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
+
+# Local agent tooling (Kilo/Agent Manager): worktrees and session state are per-machine and
+# must never be committed. `.kilo/command/` and `.kilo/agent/` stay trackable as project config.
+.kilo/worktrees/
+.kilocode/worktrees/
+.kilo/agent-manager.json
+.kilocode/agent-manager.json
+.kilo/setup-script
+.kilo/setup-script.*
+.kilocode/setup-script
+.kilocode/setup-script.*
+# Packaging helpers and release artifacts (scripts/package-*).
+__pycache__/
+*.py[cod]
+/dist/
+/vcpkg_installed/
+*.msi
+*.msix
+*.dmg
+/bugs/
+/samples/
+*.log
+/.vscode/
+/.vs/
+# Agent scratch files (AGENTS.md "Editing files and scratch").
+/.scratch/

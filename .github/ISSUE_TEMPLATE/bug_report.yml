@@ -1,0 +1,28 @@
+name: Bug report
+description: Tell us what went wrong in TurboCull.
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Tell us what you clicked or did before the problem. Include any error message, but remove private details.
+      placeholder: I opened a folder, clicked a photo, and the preview stayed blank.
+    validations:
+      required: true
+  - type: textarea
+    id: what-you-expected
+    attributes:
+      label: What did you expect?
+      placeholder: I expected to see the photo in the preview.
+    validations:
+      required: true
+  - type: textarea
+    id: debug-info
+    attributes:
+      label: Paste your debug info here
+      description: >-
+        In TurboCull, select Help > Copy Diagnostic Info, then paste it here.
+        Remove private file names, folder paths, and other personal details before submitting.
+        If TurboCull will not open, you can leave this blank. Tell us your operating system
+        and, if you know it, your TurboCull version under "What happened?".
+      render: text

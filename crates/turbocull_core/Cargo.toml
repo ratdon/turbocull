@@ -1,0 +1,29 @@
+[package]
+name = "turbocull_core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish = false
+
+[features]
+# Latency summaries and navigation scripts for the profiling harnesses. Off in release builds.
+profiling = []
+
+[dependencies]
+# Bounded TIFF/ARW EXIF metadata parsing; does not decode RAW pixels.
+kamadak-exif = "=0.6.1"
+rusqlite = { version = "=0.40.2", default-features = false, features = ["bundled", "backup"] }
+serde_json = "=1.0.151"
+# Structured, namespace-aware parsing of XMP sidecars (MIT; already in the lock via Wayland).
+quick-xml = { version = "=0.41.0", default-features = false }
+# Hashes length-delimited metadata tuples, never source photo bytes.
+sha2 = "=0.10.9"
+# Bundled IANA timezone database (2025b) for the naming path's Convert timezone option, so a
+# named zone resolves the offset in force at each photo's own capture instant. MIT OR
+# Apache-2.0, like chrono itself: compatible with distributing TurboCull under its
+# Unlicense OR MIT OR Apache-2.0 terms.
+# No GUI, GPU or desktop-path types come with either crate.
+chrono = { version = "=0.4.45", default-features = false, features = ["std"] }
+chrono-tz = "=0.10.4"

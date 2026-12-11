@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="120" height="120">
+  <defs>
+    <!-- High-intensity forward momentum gradient -->
+    <linearGradient id="turboGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF3366" />
+      <stop offset="100%" stop-color="#FF9933" />
+    </linearGradient>
+    <!-- Fading speed trails -->
+    <linearGradient id="speedTrails" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FF3366" stop-opacity="0" />
+      <stop offset="100%" stop-color="#FF9933" stop-opacity="0.8" />
+    </linearGradient>
+  </defs>
+  
+  <!-- Speed lines trailing behind the lens -->
+  <rect x="2" y="25" width="40" height="4" rx="2" fill="url(#speedTrails)" />
+  <rect x="12" y="48" width="30" height="4" rx="2" fill="url(#speedTrails)" />
+  <rect x="2" y="70" width="45" height="4" rx="2" fill="url(#speedTrails)" />
+  <rect x="22" y="38" width="20" height="3" rx="1.5" fill="url(#speedTrails)" />
+  <rect x="18" y="60" width="25" height="3" rx="1.5" fill="url(#speedTrails)" />
+
+  <!-- Forward-leaning Shutter/Turbine (-12 degree skew) -->
+  <g transform="skewX(-12) translate(15, 0)">
+    <circle cx="50" cy="50" r="38" fill="url(#turboGrad)" />
+    <!-- Inner shutter blades -->
+    <g stroke="#ffffff" stroke-width="4" stroke-linecap="round" opacity="0.9">
+      <line x1="30" y1="35" x2="60" y2="35" />
+      <line x1="60" y1="35" x2="75" y2="60" />
+      <line x1="75" y1="60" x2="60" y2="75" />
+      <line x1="60" y1="75" x2="30" y2="75" />
+      <line x1="30" y1="75" x2="15" y2="60" />
+      <line x1="15" y1="60" x2="30" y2="35" />
+    </g>
+    <!-- Central aperture opening -->
+    <circle cx="45" cy="55" r="10" fill="#ffffff" />
+  </g>
+</svg>

@@ -1,0 +1,70 @@
+# Line endings and file types are pinned here so one commit checks out and compares
+# identically on macOS, Windows 11 and the Linux distributions used for parallel testing.
+# Repository content is always LF. Windows checkouts are LF as well, so `git diff`,
+# rustfmt, `cargo --locked` and test output are byte-identical everywhere instead of
+# depending on each machine's `core.autocrlf`.
+
+# Default: Git detects text vs binary by content, stores text as LF, checks out LF.
+* text=auto eol=lf
+
+# cmd.exe can misread an LF-only batch file; these stay CRLF in every working copy.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Shell scripts keep LF so the shebang line works on macOS and Linux.
+*.sh text eol=lf
+
+# XMP sidecars are XML text: keep them diffable and stable.
+*.xmp text eol=lf diff
+
+# Camera and desktop media, plus other binary inputs, are never translated or diffed.
+# This covers the owner's private fixtures and real camera files.
+*.arw binary
+*.dng binary
+*.cr2 binary
+*.cr3 binary
+*.nef binary
+*.orf binary
+*.raf binary
+*.rw2 binary
+*.jpg binary
+*.jpeg binary
+*.jpe binary
+*.png binary
+*.tif binary
+*.tiff binary
+*.heic binary
+*.heif binary
+*.webp binary
+*.gif binary
+*.psd binary
+*.pdf binary
+*.zip binary
+*.gz binary
+*.xz binary
+*.bz2 binary
+*.7z binary
+*.exe binary
+*.msi binary
+*.msix binary
+*.dmg binary
+*.dll binary
+*.lib binary
+*.a binary
+*.o binary
+*.obj binary
+*.pdb binary
+*.so binary
+*.dylib binary
+*.icns binary
+*.ttf binary
+*.woff binary
+*.woff2 binary
+
+# SQLite databases and their auxiliary files, including any generated
+# `.turbocull.db*` state, are binary.
+*.db binary
+*.db-wal binary
+*.db-shm binary
+*.sqlite binary
+*.sqlite3 binary

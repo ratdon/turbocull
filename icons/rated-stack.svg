@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="120" height="120">
+  <defs>
+    <!-- Card Gradients -->
+    <linearGradient id="fastCardBack" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#009FFD" />
+      <stop offset="100%" stop-color="#2A2A72" />
+    </linearGradient>
+    <linearGradient id="fastCardFront" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF3366" />
+      <stop offset="100%" stop-color="#FF9933" />
+    </linearGradient>
+    <!-- Fading speed trails -->
+    <linearGradient id="trailGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FF9933" stop-opacity="0" />
+      <stop offset="100%" stop-color="#FF9933" stop-opacity="0.8" />
+    </linearGradient>
+  </defs>
+  
+  <!-- Speed Trails -->
+  <rect x="5" y="35" width="35" height="4" rx="2" fill="url(#trailGrad)" />
+  <rect x="15" y="55" width="25" height="4" rx="2" fill="url(#trailGrad)" />
+  <rect x="5" y="75" width="40" height="4" rx="2" fill="url(#trailGrad)" />
+  
+  <!-- Skewed Stack to represent speed (-15 degree tilt) -->
+  <g transform="skewX(-15) translate(20, 0)">
+    <!-- Back Card (The Stack) -->
+    <rect x="25" y="15" width="50" height="65" rx="5" fill="url(#fastCardBack)" opacity="0.9" />
+    
+    <!-- Front Card -->
+    <rect x="35" y="25" width="50" height="65" rx="5" fill="url(#fastCardFront)" />
+    
+    <!-- Inner photo placeholder -->
+    <rect x="40" y="30" width="40" height="40" rx="3" fill="#ffffff" opacity="0.25" />
+    
+    <!-- The Rating Star -->
+    <polygon points="60,38 63,46 72,46 65,51 68,60 60,54 52,60 55,51 48,46 57,46" fill="#FFD700" filter="drop-shadow(0px 2px 2px rgba(0,0,0,0.2))"/>
+  </g>
+</svg>

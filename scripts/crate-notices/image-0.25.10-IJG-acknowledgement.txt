@@ -1,0 +1,2 @@
+The image 0.25.10 source contains code based in part on the work of the
+Independent JPEG Group.

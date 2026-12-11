@@ -1,0 +1,25 @@
+[workspace]
+members = ["crates/turbocull_core", "crates/turbocull_egui"]
+resolver = "3"
+
+[workspace.package]
+version = "0.1.0-alpha.1"
+edition = "2024"
+rust-version = "1.98.0"
+license = "Unlicense OR MIT OR Apache-2.0"
+authors = ["ratdon"]
+
+# Full-size ICC conversion otherwise stalls JPEG previews in local debug builds.
+[profile.dev.package.moxcms]
+opt-level = 3
+
+# Optimize the generic HEIF thumbnail resize where the desktop crate instantiates it.
+[profile.dev.package.turbocull_egui]
+opt-level = 2
+
+# Release profile row 1 of docs/release.md section 3b (owner decision 2026-10-14): smaller
+# binary, no behaviour change. Test profiles are unaffected.
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

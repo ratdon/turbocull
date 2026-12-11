@@ -1,0 +1,319 @@
+//! Status bar rows (owner decision 2026-10-19 (c), item 11): errors, then messages (each only
+//! while it has text), then the folder and selection row, then the displayed photo.
+
+use super::paths::{debug_context, frame_with, scratch, stop_app, widgets};
+use super::*;
+use eframe::egui::{Context, Rect};
+
+fn settle(app: &mut DesktopApp, context: &Context) {
+    for _ in 0..4 {
+        frame_with(app, context, Vec::new());
+    }
+}
+
+fn one(context: &Context, name: &str) -> Rect {
+    let found = widgets(context, name);
+    assert_eq!(found.len(), 1, "{name}: {found:?}");
+    found[0]
+}
+
+const ERROR: &str = "Copy stopped: the target is full";
+const MESSAGE: &str = "Copied 3 photo(s)";
+
+#[test]
+fn status_rows_stack_errors_messages_folder_and_photo_and_show_only_with_text() {
+    let _preview_guard = PREVIEW_TEST_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let context = debug_context();
+    let mut app = DesktopApp::new(Default::default());
+
+    // No folder and no text: no row at all.
+    settle(&mut app, &context);
+    assert!(widgets(&context, "Clear selection").is_empty());
+    assert!(widgets(&context, ERROR).is_empty());
+
+    // Text without a folder: the error row above the message row, nothing else.
+    app.job_error = Some(ERROR.into());
+    app.job_message = Some(MESSAGE.into());
+    settle(&mut app, &context);
+    let error = one(&context, ERROR);
+    let message = one(&context, MESSAGE);
+    assert!(error.bottom() <= message.top(), "{error:?} {message:?}");
+    assert!(widgets(&context, "Clear selection").is_empty());
+    assert_eq!(app.status_messages(), vec![(ERROR, true), (MESSAGE, false)]);
+
+    // With a folder: the folder row below the messages, the photo row below the folder row.
+    let root = scratch("status-rows");
+    let folder = root.join("photos");
+    let locks = root.join("locks");
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(
+        folder.join("one.ARW"),
+        synthetic_arw_header_at(b"2026:09:29 12:00:00\0"),
+    )
+    .unwrap();
+    let mut owner = FolderSession::open_in(&folder, &locks).unwrap();
+    owner
+        .open_local_database(SqliteDurability::Full, LocalStateAccess::Open)
+        .unwrap();
+    owner
+        .discover_root_arws(&CancellationToken::default(), |_| {})
+        .unwrap();
+    app.lock_directory = Some(locks);
+    app.folder = Some(owner);
+    app.refresh_photos(&context);
+    settle(&mut app, &context);
+    let message = one(&context, MESSAGE);
+    let folder_row = one(&context, "Clear selection");
+    let photos = one(&context, &app.position_text(1));
+    let name = one(&context, "🗁 photos");
+    let target = one(&context, &app.edit_target_text());
+    assert!(
+        message.bottom() <= folder_row.top(),
+        "{message:?} {folder_row:?}"
+    );
+    assert!((photos.center().y - folder_row.center().y).abs() < 2.0);
+    assert!((name.center().y - photos.center().y).abs() < 2.0);
+    assert!(name.right() < photos.left(), "{name:?} {photos:?}");
+    assert!(
+        photos.right() < folder_row.left(),
+        "count left, selection right"
+    );
+    assert!(
+        folder_row.bottom() <= target.top(),
+        "{folder_row:?} {target:?}"
+    );
+
+    // Without an error the error row is gone; the bar shrinks from its top edge, so the
+    // message row keeps its place and nothing is drawn where the error was.
+    app.job_error = None;
+    settle(&mut app, &context);
+    assert!(widgets(&context, ERROR).is_empty());
+    assert_eq!(one(&context, MESSAGE), message);
+    // Without any text both rows are gone; the folder and photo rows stay.
+    app.job_message = None;
+    settle(&mut app, &context);
+    assert!(widgets(&context, MESSAGE).is_empty());
+    assert!(app.status_messages().is_empty());
+    one(&context, "Clear selection");
+    one(&context, &app.edit_target_text());
+
+    stop_app(app);
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn the_folder_row_shows_the_photo_position_or_the_selected_count_and_long_messages_wrap() {
+    let _preview_guard = PREVIEW_TEST_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let context = debug_context();
+    let mut app = DesktopApp::new(Default::default());
+    let root = scratch("status-position");
+    let folder = root.join("photos");
+    let locks = root.join("locks");
+    fs::create_dir_all(&folder).unwrap();
+    for (name, time) in [
+        ("a.ARW", b"2026:09:29 12:00:01\0"),
+        ("b.ARW", b"2026:09:29 12:00:02\0"),
+        ("c.ARW", b"2026:09:29 12:00:03\0"),
+    ] {
+        fs::write(folder.join(name), synthetic_arw_header_at(time)).unwrap();
+    }
+    let mut owner = FolderSession::open_in(&folder, &locks).unwrap();
+    owner
+        .open_local_database(SqliteDurability::Full, LocalStateAccess::Open)
+        .unwrap();
+    owner
+        .discover_root_arws(&CancellationToken::default(), |_| {})
+        .unwrap();
+    app.lock_directory = Some(locks);
+    app.folder = Some(owner);
+    app.refresh_photos(&context);
+    settle(&mut app, &context);
+
+    let listed = app.photo_page.clone();
+    assert_eq!(listed.len(), 3);
+    app.select_in_grid(listed[1].clone(), crate::grid::SelectMode::Only);
+    settle(&mut app, &context);
+    let position = format!(
+        "Photo {} of 3",
+        listed
+            .iter()
+            .position(
+                |photo| photo.relative_path == app.selected_photo.as_ref().unwrap().relative_path
+            )
+            .unwrap()
+            + 1
+    );
+    assert_eq!(app.position_text(3), position);
+    one(&context, &position);
+
+    app.select_in_grid(listed[2].clone(), crate::grid::SelectMode::Toggle);
+    settle(&mut app, &context);
+    assert_eq!(app.position_text(3), "2 of 3 selected");
+    one(&context, "2 of 3 selected");
+
+    // A long message wraps to at most three rows instead of one truncated row.
+    let long = "Copy stopped: ".to_owned() + &"the destination folder refused a file. ".repeat(60);
+    app.job_message = Some(long.clone());
+    settle(&mut app, &context);
+    let wrapped = one(&context, &long);
+    let row = context.global_style().text_styles[&eframe::egui::TextStyle::Body].size;
+    assert!(wrapped.height() > 1.5 * row, "{wrapped:?}");
+    assert!(wrapped.height() < 4.0 * row, "{wrapped:?}");
+
+    stop_app(app);
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn status_bar_settings_hide_messages_and_elements_and_reorder_within_a_row() {
+    use turbocull_core::settings::status_bar::{StatusElement, StatusRow};
+    let _preview_guard = PREVIEW_TEST_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let context = debug_context();
+    let mut app = DesktopApp::new(Default::default());
+    let root = scratch("status-settings");
+    let folder = root.join("photos");
+    let locks = root.join("locks");
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(
+        folder.join("one.ARW"),
+        synthetic_arw_header_at(b"2026:09:29 12:00:00\0"),
+    )
+    .unwrap();
+    let mut owner = FolderSession::open_in(&folder, &locks).unwrap();
+    owner
+        .open_local_database(SqliteDurability::Full, LocalStateAccess::Open)
+        .unwrap();
+    owner
+        .discover_root_arws(&CancellationToken::default(), |_| {})
+        .unwrap();
+    app.lock_directory = Some(locks);
+    app.folder = Some(owner);
+    app.refresh_photos(&context);
+    app.settings.auto_advance = true;
+    settle(&mut app, &context);
+    let note = one(&context, "Auto-advance on");
+    let target = one(&context, &app.edit_target_text());
+    assert!(
+        note.right() <= target.left(),
+        "default: note left of target"
+    );
+
+    // Messages hidden: the message goes, the error stays.
+    app.job_error = Some(ERROR.into());
+    app.job_message = Some(MESSAGE.into());
+    app.settings.status_bar.messages = false;
+    settle(&mut app, &context);
+    one(&context, ERROR);
+    assert!(widgets(&context, MESSAGE).is_empty());
+
+    // A hidden element goes; the rest of its row stays.
+    let position = app.position_text(1);
+    one(&context, &position);
+    let index = app
+        .settings
+        .status_bar
+        .folder_row
+        .iter()
+        .position(|item| item.element == StatusElement::Position)
+        .unwrap();
+    app.settings.status_bar.folder_row[index].visible = false;
+    settle(&mut app, &context);
+    assert!(widgets(&context, &position).is_empty());
+    assert!(widgets(&context, "🗁 photos").is_empty());
+    one(&context, "Clear selection");
+
+    // Edit target moved up past the auto-advance note: it is drawn left of the note now.
+    let last = app.settings.status_bar.photo_row.len() - 1;
+    assert_eq!(
+        app.settings.status_bar.photo_row[last].element,
+        StatusElement::EditTarget
+    );
+    app.settings
+        .status_bar
+        .move_item(StatusRow::Photo, last, true);
+    settle(&mut app, &context);
+    let note = one(&context, "Auto-advance on");
+    let target = one(&context, &app.edit_target_text());
+    assert!(target.right() <= note.left(), "{target:?} {note:?}");
+
+    // Every element of both rows hidden: neither row is drawn.
+    for item in app
+        .settings
+        .status_bar
+        .folder_row
+        .iter_mut()
+        .chain(app.settings.status_bar.photo_row.iter_mut())
+    {
+        item.visible = false;
+    }
+    settle(&mut app, &context);
+    assert!(widgets(&context, "Clear selection").is_empty());
+    assert!(widgets(&context, &app.edit_target_text()).is_empty());
+    one(&context, ERROR);
+
+    stop_app(app);
+    fs::remove_dir_all(&root).unwrap();
+}
+
+/// Batch FB (design 13.4): status-bar rows have no fixed height, so each row grows with the
+/// text size and the rows stay stacked without overlap.
+#[test]
+fn status_rows_grow_with_the_text_size_and_do_not_overlap() {
+    let _preview_guard = PREVIEW_TEST_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let context = debug_context();
+    let mut app = DesktopApp::new(Default::default());
+    let root = scratch("status-text-size");
+    let folder = root.join("photos");
+    let locks = root.join("locks");
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(
+        folder.join("one.ARW"),
+        synthetic_arw_header_at(b"2026:09:29 12:00:00\0"),
+    )
+    .unwrap();
+    let mut owner = FolderSession::open_in(&folder, &locks).unwrap();
+    owner
+        .open_local_database(SqliteDurability::Full, LocalStateAccess::Open)
+        .unwrap();
+    owner
+        .discover_root_arws(&CancellationToken::default(), |_| {})
+        .unwrap();
+    app.lock_directory = Some(locks);
+    app.folder = Some(owner);
+    app.refresh_photos(&context);
+    app.job_error = Some(ERROR.into());
+    app.job_message = Some(MESSAGE.into());
+
+    let mut rows = Vec::new();
+    for percent in [100, 200] {
+        app.settings.appearance.text_size_percent = percent;
+        settle(&mut app, &context);
+        let screen = context.content_rect();
+        let error = one(&context, ERROR);
+        let message = one(&context, MESSAGE);
+        let selection = one(&context, "Clear selection");
+        let target = one(&context, &app.edit_target_text());
+        assert!(error.bottom() <= message.top(), "{percent} %");
+        assert!(message.bottom() <= selection.top(), "{percent} %");
+        assert!(selection.bottom() <= target.top(), "{percent} %");
+        assert!(
+            target.bottom() <= screen.bottom(),
+            "{percent} %: {target:?}"
+        );
+        rows.push([error, message, selection, target].map(|rect| rect.height()));
+    }
+    for (normal, large) in rows[0].iter().zip(&rows[1]) {
+        assert!(*large >= 1.8 * normal, "{rows:?}");
+    }
+
+    stop_app(app);
+    fs::remove_dir_all(&root).unwrap();
+}
