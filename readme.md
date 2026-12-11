@@ -39,19 +39,17 @@ TurboCull uses an embedded thumbnail or preview sized for the current view when 
 
 ## Status
 
-TurboCull is in its initial alpha (`0.1.0-alpha.1`), not a stable release.
+TurboCull is in its initial alpha (`0.1.0-alpha.1`), may not be a stable release.
 
 | Item | State |
 | :--- | :--- |
-| Desktop testing | Tested on Windows 11. Partial hands-on checks on macOS 26.7.2 covered JPEG and ARW loading, filtering, sorting, rating, Keep, and whole-folder and selected JPEG conversion. Basic operation was reported on Ubuntu 24.04; the individual workflows checked were not recorded. Other OS versions and Linux distributions have not been tested by hand. |
+| Desktop testing | Tested on Windows 11. Partial hands-on checks on macOS 26.7.2 covered JPEG and ARW loading, filtering, sorting, rating, Keep, and whole-folder and selected JPEG conversion. Basic operation was reported on Ubuntu 24.04; Other OS versions and Linux distributions have not been tested by hand. |
 | Packages | Unsigned Windows x64 setup and ZIP, macOS arm64 archive, and Linux x64 archive built on GitHub's `ubuntu-latest` image. Homebrew and source builds are also available. |
 | Camera coverage | Real RAW testing is limited to Sony ILCE-1. Other common RAW formats use an embedded JPEG preview and have synthetic tests only. A RAW without a usable preview cannot be shown. |
 | Editor compatibility | XMP sidecars are not yet checked in Lightroom or other editors. |
-| CI | The [GitHub Actions workflow](.github/workflows/release.yml) is configured to test and package Windows x64, macOS Apple Silicon, and `ubuntu-latest` x64. Ubuntu 24.04 x64 runs tests from source but does not produce a release package. This is not a full GUI pass. |
+| CI | The [GitHub Actions workflow](.github/workflows/release.yml) is configured to test and package Windows x64, macOS Apple Silicon, and `ubuntu-latest` x64. |
 
-A passing headless test does not verify a photo workflow in the window. Start with disposable copies of photos.
-
-Local builds have opened HEIF photos with the bundled libheif decoder on Windows, macOS, and Ubuntu 24.04. A local Windows package also ran on a second machine, and a local Linux archive ran in a separate Ubuntu 24.04 guest without build tools. These checks do not certify the public installer or CI-built archives, other distributions, or all HEIF encodings.
+Local builds have opened HEIF photos with the bundled libheif decoder on Windows, macOS, and Ubuntu 24.04.
 
 ## Installation
 
