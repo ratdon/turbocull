@@ -4,13 +4,18 @@
 <details>
 <summary>Table of Contents</summary>
 
+- [Highlights](#highlights)
 - [Supported photos](#supported-photos)
-- [Status](#status)
 - [Installation](#installation)
+  - [Windows x64](#windows-x64)
+  - [macOS Apple Silicon](#macos-apple-silicon)
+  - [Linux x64](#linux-x64)
+  - [From source (all platforms)](#from-source-all-platforms)
+  - [What's in the box](#whats-in-the-box)
 - [Getting started](#getting-started)
 - [Common settings](#common-settings)
-- [Features](#features)
 - [Performance](#performance)
+- [Status](#status)
 - [Limitations](#limitations)
 - [Safety principles](#safety-principles)
 - [Documentation](#documentation)
@@ -21,9 +26,37 @@
 </details>
 <!-- TOC:END -->
 
-TurboCull is a desktop photo culler for camera RAW, JPEG and HEIF files. It speeds up RAW browsing by showing embedded JPEG previews instead of developing sensor data. It records star ratings and a Keep flag and keeps those decisions durable and portable. It is written in Rust with an [egui](https://github.com/emilk/egui) user interface.
+<div align="center">
 
-Targets: Windows, macOS and Linux desktop. The Rust core is headless so that mobile adapters are possible later; mobile apps are not part of desktop v1.
+**⚡ Cull thousands of photos in minutes, not hours. ⚡**
+
+[![Build and release](https://github.com/ratdon/TurboCull/actions/workflows/release.yml/badge.svg)](https://github.com/ratdon/TurboCull/actions/workflows/release.yml)
+[![Latest release](https://img.shields.io/github/v/release/ratdon/TurboCull?include_prereleases&label=release)](https://github.com/ratdon/TurboCull/releases)
+[![Licence](https://img.shields.io/badge/licence-Unlicense%20%7C%20MIT%20%7C%20Apache--2.0-blue)](#licence)
+[![Made with Rust](https://img.shields.io/badge/made%20with-Rust-b7410e?logo=rust&logoColor=white)](https://www.rust-lang.org/)
+![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-6c757d)
+
+*A fast, careful, keyboard-friendly desktop culler for camera RAW, JPEG and HEIF photos.*
+
+</div>
+
+---
+
+Just got back with a card full of bursts? TurboCull turns the pile into a rated, flagged keep list — fast. Instead of developing RAW sensor data, it shows the embedded JPEG previews your camera already made, so flipping through RAWs feels like flipping through JPEGs. Star ratings and **Keep** flags are committed to a per-folder database before TurboCull reports them saved, and they can travel with your photos.
+
+Written in Rust with an [egui](https://github.com/emilk/egui) interface for Windows, macOS and Linux desktop. The core is headless so that mobile adapters are possible later; mobile apps are not part of desktop v1.
+
+## Highlights
+
+- 🚀 **RAW browsing at JPEG speed.** Embedded previews instead of slow sensor-data develops. See [Performance](#performance) for a measured scan.
+- ⭐ **Cull with intent.** Rate 0 to 5 stars, mark Keep, then sort, filter and group — manually or by burst. Apply decisions to one photo or a whole selection.
+- 🔍 **Inspect everything.** Thumbnail grid, fullscreen and a separate preview window, zoom and pan, focus peaking, and a luma histogram. RAW analysis uses preview pixels, not sensor data.
+- 📌 **Keep your framing.** Pin zoom and pan in fullscreen to carry framing between photos in the same folder. Previous/next waits for the selected preview to draw, so holding a navigation key does not skip unseen photos.
+- 🧳 **Decisions that travel.** A per-folder SQLite database, or local storage for read-only folders. Import or export star ratings and the Keep flag with XMP sidecars.
+- 📦 **Ship the keepers.** Copy, move and rename with templates and companion-file handling, or export a folder or selection to sRGB JPEGs without modifying the originals.
+- 🛡️ **Your originals are safe.** TurboCull has no delete command — it never deletes source photos, by design.
+
+See the [usage notes](docs/contribute.md#for-users) for controls and workflows, and [Status](#status) for what's been tested by hand.
 
 ## Supported photos
 
@@ -37,40 +70,74 @@ Extensions are case-insensitive:
 
 TurboCull uses an embedded thumbnail or preview sized for the current view when available. Standalone JPEG and HEIF images are decoded from the image itself, so they can be slower to load than RAW previews, depending on their dimensions and detail. RAWs without a usable preview and HEIFs without a compatible decoder can still be listed and rated. PNG, TIFF and other formats not listed above are not supported as photos.
 
-## Status
-
-TurboCull is in its initial alpha (`0.1.0-alpha.1`), may not be a stable release.
-
-| Item | State |
-| :--- | :--- |
-| Desktop testing | Tested on Windows 11. Partial hands-on checks on macOS 26.7.2 covered JPEG and ARW loading, filtering, sorting, rating, Keep, and whole-folder and selected JPEG conversion. Basic operation was reported on Ubuntu 24.04; Other OS versions and Linux distributions have not been tested by hand. |
-| Packages | Unsigned Windows x64 setup and ZIP, macOS arm64 archive, and Linux x64 archive built on GitHub's `ubuntu-latest` image. Homebrew and source builds are also available. |
-| Camera coverage | Real RAW testing is limited to Sony ILCE-1. Other common RAW formats use an embedded JPEG preview and have synthetic tests only. A RAW without a usable preview cannot be shown. |
-| Editor compatibility | XMP sidecars are not yet checked in Lightroom or other editors. |
-| CI | The [GitHub Actions workflow](.github/workflows/release.yml) is configured to test and package Windows x64, macOS Apple Silicon, and `ubuntu-latest` x64. |
-
-Local builds have opened HEIF photos with the bundled libheif decoder on Windows, macOS, and Ubuntu 24.04.
-
 ## Installation
 
-**Prefer building from source if you want to avoid warnings about downloaded unsigned builds.** The macOS Homebrew formula compiles TurboCull on your Mac, avoiding the usual Gatekeeper warning for a quarantined unsigned download. On Linux, a [local source build](docs/contribute.md#for-developers) also avoids running a downloaded unsigned TurboCull binary; macOS Gatekeeper and Windows SmartScreen do not apply on Linux. Source builds are not signed or notarized.
+Grab a build for your platform below, or jump straight to [building from source](#from-source-all-platforms).
 
-- **Windows x64:** When a release is available, download the setup EXE or portable ZIP from [Releases](https://github.com/ratdon/TurboCull/releases). Compare the download's SHA-256 with its `.sha256` file. The EXE installs for the current user. For the ZIP, extract all files and launch `TurboCull.exe`. Native DLLs can require the [Microsoft Visual C++ Redistributable (x64)](https://aka.ms/vs/17/release/vc_redist.x64.exe).
-- **Unsigned Windows builds:** SmartScreen may warn or block installation. Confirm the download came from this project's release page. Follow your organization's security policy. Screenshots will be added after a clean-machine test.
-- **macOS Apple Silicon:** When a release is available, download the `aarch64-apple-darwin` archive and its `.sha256` from [Releases](https://github.com/ratdon/TurboCull/releases). Verify the checksum, extract the complete archive, and run `./turbocull` from the extracted folder. No signed or notarized app or DMG is provided. Alternatively, the Homebrew formula builds from `main` and installs `jpeg-turbo` and `libheif` separately:
+Two things apply to every download:
 
-  ```sh
-  brew tap ratdon/turbocull https://github.com/ratdon/TurboCull.git
-  brew trust --formula ratdon/turbocull/turbocull
-  brew install --HEAD ratdon/turbocull/turbocull
-  turbocull
-  ```
+- **Verify the checksum.** Every release asset ships with a `.sha256` file — compare it with your download's SHA-256 before running anything.
+- **Builds are unsigned.** Release binaries are not signed or notarized, so your OS may warn about them. **Prefer building from source if you want to avoid warnings about downloaded unsigned builds.**
 
-- **Linux x64:** When a release is available, download the `x86_64-unknown-linux-gnu` archive and its `.sha256` from [Releases](https://github.com/ratdon/TurboCull/releases). Verify the checksum, extract the complete archive, and run `./turbocull`, not `turbocull-bin`. No WSL is required. The archive needs a compatible system runtime and graphics stack; older Ubuntu versions may need a source build. See the [contributor guide](docs/contribute.md#for-developers) and [usage notes](docs/contribute.md#for-users).
+### Windows x64
+
+When a release is available:
+
+1. Download the setup EXE or portable ZIP from [Releases](https://github.com/ratdon/TurboCull/releases).
+2. Compare the download's SHA-256 with its `.sha256` file.
+3. Run the EXE to install for the current user, **or** extract all files from the ZIP and launch `TurboCull.exe`.
+4. If TurboCull fails to start, install the [Microsoft Visual C++ Redistributable (x64)](https://aka.ms/vs/17/release/vc_redist.x64.exe) — the native DLLs can require it.
+
+> [!NOTE]
+> Because the builds are unsigned, SmartScreen may warn or block installation. Confirm the download came from this project's release page, and follow your organization's security policy. Screenshots will be added after a clean-machine test.
+
+### macOS Apple Silicon
+
+**Option A — Homebrew (recommended).** The formula compiles TurboCull on your Mac, avoiding the usual Gatekeeper warning for a quarantined unsigned download. It builds from `main` and installs `jpeg-turbo` and `libheif` separately:
+
+```sh
+brew tap ratdon/turbocull https://github.com/ratdon/TurboCull.git
+brew trust --formula ratdon/turbocull/turbocull
+brew install --HEAD ratdon/turbocull/turbocull
+turbocull
+```
+
+**Option B — prebuilt archive.** When a release is available:
+
+1. Download the `aarch64-apple-darwin` archive and its `.sha256` from [Releases](https://github.com/ratdon/TurboCull/releases).
+2. Verify the checksum and extract the complete archive.
+3. Run `./turbocull` from the extracted folder.
+
+No signed or notarized app or DMG is provided.
+
+### Linux x64
+
+When a release is available:
+
+1. Download the `x86_64-unknown-linux-gnu` archive and its `.sha256` from [Releases](https://github.com/ratdon/TurboCull/releases).
+2. Verify the checksum and extract the complete archive.
+3. Run `./turbocull` — not `turbocull-bin`.
+
+No WSL is required. The archive needs a compatible system runtime and graphics stack; older Ubuntu versions may need a source build. See the [contributor guide](docs/contribute.md#for-developers) and [usage notes](docs/contribute.md#for-users). A [local source build](docs/contribute.md#for-developers) also avoids running a downloaded unsigned TurboCull binary; macOS Gatekeeper and Windows SmartScreen do not apply on Linux.
+
+### From source (all platforms)
+
+Install [rustup](https://rustup.rs/) and the native prerequisites for your platform (a C compiler, TurboJPEG, and optionally libheif — see the [developer setup](docs/contribute.md#for-developers) for the per-platform list and environment variables), then:
+
+```sh
+cargo build --locked --workspace
+cargo run --locked -p turbocull_egui --bin turbocull
+```
+
+Source builds avoid the unsigned-download warnings, but are themselves not signed or notarized.
+
+### What's in the box
 
 The release packages bundle TurboJPEG, libheif, and the libde265 HEVC decoder, so you do not need to install those separately. They also include third-party notices and licence texts. OS requirements still apply; see the [release guide](docs/release.md#runtime-dependencies-and-notices-in-ci).
 
 ## Getting started
+
+Three steps to your first cull:
 
 1. Use **File > Open Folder...** to open a folder of disposable photo copies. TurboCull does not scan subfolders.
 2. Open **Help > Getting Started** for a tour of browsing, rating and marking photos Keep. It shows your current keyboard shortcuts.
@@ -87,6 +154,8 @@ See the [usage notes](docs/contribute.md#for-users) for saved data and troublesh
 
 ## Common settings
 
+A few settings pull a lot of weight:
+
 | Setting | What to use it for |
 | :--- | :--- |
 | **Settings > Advanced > Performance > Graphics adapter** | Leave **Power saving** on by default. Choose **High performance** to prefer a higher-performance adapter, then restart TurboCull. This does not select a graphics API. |
@@ -95,17 +164,9 @@ See the [usage notes](docs/contribute.md#for-users) for saved data and troublesh
 | **Settings > Text and icons** | Change interface text and icon sizes separately. Change thumbnail size under **Thumbnails**. |
 | **Settings > Advanced > Folders and files > Open folders read-only** | Keep culling decisions on this computer when opening folders instead of writing them directly to the folder database. |
 
-## Features
-
-- **Browse and inspect.** Thumbnail grid, fullscreen and separate preview window, zoom and pan, focus peaking, and a luma histogram. RAW analysis uses preview pixels, not sensor data.
-- **Keep your framing.** Use **Pin Zoom and Pan** in fullscreen to carry framing between photos in the same folder. Previous/next waits for the selected preview to draw, so holding a navigation key does not skip unseen photos.
-- **Cull and organize.** Rate photos from 0 to 5 stars, mark them Keep, and sort, filter, or group them manually or by burst. Apply decisions to one photo or a selection.
-- **Keep decisions portable.** Save decisions in a per-folder SQLite database or keep them local for read-only folders. Import or export star ratings and the Keep flag with XMP sidecars.
-- **Manage and export files.** Copy, move, and rename with templates and companion-file handling. Export a folder or selection to sRGB JPEGs without modifying the originals.
-
-See the [usage notes](docs/contribute.md#for-users) for controls and workflows, and [Status](#status) for what's been tested by hand.
-
 ## Performance
+
+Culling should feel instant. One honest, real-world measurement so far:
 
 On Windows 11 with an Intel i7-11800H and an internal SSD, a headless first scan of 2,004 RAW files took **4.4-4.5 seconds** in two runs. The test used copies of six photos, a fresh database, and a warm filesystem cache. It measured scanning, not time to display or decode every preview.
 
@@ -113,16 +174,34 @@ That workload has not been measured on macOS, Linux, or other hardware.
 
 JPEG, HEIF and pinned RAW previews can load ahead into a bounded memory cache. TurboCull gives the displayed photo priority and reduces prefetch under memory or CPU pressure. Cache misses and decoding speed still depend on photo size, encoding, and hardware.
 
+## Status
+
+TurboCull is young — its first alpha, `0.1.0-alpha.1` — and this table is the honest state of play:
+
+| Item | State |
+| :--- | :--- |
+| Desktop testing | Tested on Windows 11. Partial hands-on checks on macOS 26.7.2 covered JPEG and ARW loading, filtering, sorting, rating, Keep, and whole-folder and selected JPEG conversion. Basic operation was reported on Ubuntu 24.04; Other OS versions and Linux distributions have not been tested by hand. |
+| Packages | Unsigned Windows x64 setup and ZIP, macOS arm64 archive, and Linux x64 archive built on GitHub's `ubuntu-latest` image. Homebrew and source builds are also available. |
+| Camera coverage | Real RAW testing is limited to Sony ILCE-1. Other common RAW formats use an embedded JPEG preview and have synthetic tests only. A RAW without a usable preview cannot be shown. |
+| Editor compatibility | XMP sidecars are not yet checked in Lightroom or other editors. |
+| CI | The [GitHub Actions workflow](.github/workflows/release.yml) is configured to test and package Windows x64, macOS Apple Silicon, and `ubuntu-latest` x64. |
+
+Local builds have opened HEIF photos with the bundled libheif decoder on Windows, macOS, and Ubuntu 24.04.
+
 ## Limitations
+
+No surprises — here's what TurboCull deliberately doesn't do (yet):
 
 - **No colour labels.** TurboCull has three states per photo: star rating, Keep, unflagged. It does not read, write or show colour labels (`xmp:Label`, Lightroom/Bridge labels, digiKam pick colours). It leaves those fields unchanged in sidecars.
 - **A rating of `-1` (rejected by another application) is not stored.** TurboCull leaves that value unchanged.
-- **No RAW decoding.** RAW fallback is planned and needs explicit user approval. Photos without a usable embedded preview are listed, not developed.
+- **No RAW decoding.** RAW fallback is planned but not yet supported. Photos without a usable embedded preview are listed, not developed.
 - **Name-matched photos.** A photo without capture time or camera model is matched by file name. A different photo saved later under the same name keeps the earlier decision until you review it.
 - **No GPU JPEG decoder.** See [JPEG decoding backends](docs/design-doc.md#55-jpeg-decoding-backends).
 - **No delete command.** TurboCull never deletes source photos.
 
 ## Safety principles
+
+A culling tool gets one chance with your photos. These are the rules TurboCull is built on:
 
 - Culling decisions do not edit the source image. An explicit Rotate saves eligible JPEGs losslessly. Names, folders and sidecars change only through explicit commands.
 - A decision is committed to SQLite (the folder database, or this computer's copy for a read-only folder) before the app reports it saved.
@@ -135,6 +214,8 @@ JPEG, HEIF and pinned RAW previews can load ahead into a bounded memory cache. T
 
 ## Documentation
 
+Want to go deeper?
+
 | Document | Contents |
 | :--- | :--- |
 | [Design specification](docs/design-doc.md) | Product behaviour, safety rules, and technical contracts. |
@@ -145,7 +226,7 @@ JPEG, HEIF and pinned RAW previews can load ahead into a bounded memory cache. T
 
 ## Contributing
 
-Follow [AGENTS.md](AGENTS.md). Add tests for changed behaviour. Use synthetic fixtures and leave private photo data out of reports and commits.
+Bug reports, pull requests, and real-camera test results are all welcome! Follow [AGENTS.md](AGENTS.md). Add tests for changed behaviour. Use synthetic fixtures and leave private photo data out of reports and commits.
 
 To report a problem, open the [bug report form](https://github.com/ratdon/TurboCull/issues/new?template=bug_report.yml).
 
