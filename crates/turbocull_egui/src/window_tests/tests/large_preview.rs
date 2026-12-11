@@ -579,7 +579,8 @@ fn pinned_neighbour_reuses_ram_alongside_a_cached_texture() {
         histogram: shown.histogram.clone(),
         caveats: shown.caveats,
     };
-    app.pinned_previews.clear();
+    // Keep outstanding neighbour reservations associated with their worker requests.
+    app.pinned_previews.discard_active();
     let spare = app.grid.spare_memory();
     app.pinned_previews
         .insert(preview_key(&first), cached, spare.unwrap() / 8, spare);
@@ -604,6 +605,7 @@ fn pinned_neighbour_reuses_ram_alongside_a_cached_texture() {
         std::thread::yield_now();
     };
     assert_eq!(source_size, [800, 400]);
+    assert!(app.pinned_previews.ready(&preview_key(&first)).is_some());
     assert!(app.pinned_previews.ready(&key).is_none());
     app.select_photo(second.clone());
     assert!(app.presented_photo.is_none());
@@ -633,6 +635,7 @@ fn pinned_neighbour_reuses_ram_alongside_a_cached_texture() {
         preview_key(&app.presented_photo.as_ref().unwrap().photo),
         key
     );
+    super::paths::stop_app(app);
 }
 
 mod pinned_upload;

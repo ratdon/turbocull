@@ -368,10 +368,9 @@ impl Tree<'_> {
 
 fn matches_open_folder(folder: &Path, path: &Path) -> bool {
     same_folder(folder, path)
-        || (cfg!(not(windows))
-            && path
-                .canonicalize()
-                .is_ok_and(|resolved| same_folder(folder, &resolved)))
+        || path
+            .canonicalize()
+            .is_ok_and(|resolved| same_folder(folder, &resolved))
 }
 
 impl DesktopApp {
@@ -516,11 +515,13 @@ impl DesktopApp {
 mod tests {
     use super::*;
 
-    #[cfg(unix)]
     #[test]
     fn open_folder_comparison_resolves_aliases_but_not_other_folders() {
         let folder = std::env::current_dir().unwrap().canonicalize().unwrap();
-        assert!(matches_open_folder(&folder, &folder.join(".")));
+        let alias = plain_path(&folder)
+            .join("..")
+            .join(folder.file_name().unwrap());
+        assert!(matches_open_folder(&folder, &alias));
         assert!(!matches_open_folder(&folder, folder.parent().unwrap()));
     }
 

@@ -410,6 +410,10 @@ fn pending_prefetch_survives_reordering_and_smaller_positive_budget() {
     app.selected_photo = Some(selected.clone());
     app.photo_page = vec![selected.clone(), nearer.clone(), pending.clone()];
     let nearer_key = preview_key(&nearer);
+    // Both reservations must fit regardless of the host's available CPUs.
+    let plan = turbocull_core::jobs::BackgroundPlan::for_cores(4);
+    app.pinned_previews.cpu.update(Some((0, 100)), &plan);
+    app.pinned_previews.cpu.update(Some((100, 200)), &plan);
     app.pinned_previews.pending = vec![(key.clone(), 7, 1), (nearer_key.clone(), 9, 1)];
     app.grid.set_available_memory(Some(8 << 30));
     app.grid.apply_budget(&app.settings);
