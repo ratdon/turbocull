@@ -37,7 +37,9 @@ Local packaging scripts let Cargo sync `Cargo.lock` before any release build, wh
 
 Local smoke tests and hands-on checks do not certify assets built from a different revision or toolchain. Repeat checks against the exact public package and record which OS, installer or archive, and workflows were exercised.
 
-To enable automatic **draft** creation, set the repository Actions variable `TURBOCULL_DRAFT_RELEASES` to `true` before pushing the tag. The draft job waits for the entire matrix, requires the four expected packages and verifies their checksum files. Without that variable, packages are available only as workflow artifacts unless uploaded manually. GitHub also provides source archives for the tag. CI does not publish the draft; review the exact assets before making them public.
+To enable automatic **draft** creation, go to **Settings > Secrets and variables > Actions > Variables** and set the repository variable `TURBOCULL_DRAFT_RELEASES` to `true` before pushing the tag. Without it, tests and packaging still run, but the draft job is skipped and the tag's packages are available only as workflow artifacts unless uploaded manually.
+
+Push the `v`-prefixed tag directly from Git. A tag without `v` does not trigger the workflow, and an existing release for the same tag prevents CI from creating its draft. The draft job waits for the entire matrix, requires the four expected packages, and verifies their checksum files. GitHub also provides source archives for the tag. CI does not publish the draft; review the exact assets before making them public. Mark alpha, beta, or release-candidate builds as prereleases when publishing.
 
 ## Runtime dependencies and notices in CI
 

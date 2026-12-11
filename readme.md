@@ -30,7 +30,7 @@
 
 **⚡ Cull thousands of photos in minutes, not hours. ⚡**
 
-[![Build and release](https://github.com/ratdon/TurboCull/actions/workflows/release.yml/badge.svg)](https://github.com/ratdon/TurboCull/actions/workflows/release.yml)
+[![CI and release](https://github.com/ratdon/TurboCull/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/ratdon/TurboCull/actions/workflows/release.yml)
 [![Latest release](https://img.shields.io/github/v/release/ratdon/TurboCull?include_prereleases&label=release)](https://github.com/ratdon/TurboCull/releases)
 [![Licence](https://img.shields.io/badge/licence-Unlicense%20%7C%20MIT%20%7C%20Apache--2.0-blue)](#licence)
 [![Made with Rust](https://img.shields.io/badge/made%20with-Rust-b7410e?logo=rust&logoColor=white)](https://www.rust-lang.org/)
@@ -184,7 +184,7 @@ TurboCull is young — its first alpha, `0.1.0-alpha.1` — and this table is th
 | Packages | Unsigned Windows x64 setup and ZIP, macOS arm64 archive, and Linux x64 archive built on GitHub's `ubuntu-latest` image. Homebrew and source builds are also available. |
 | Camera coverage | Real RAW testing is limited to Sony ILCE-1. Other common RAW formats use an embedded JPEG preview and have synthetic tests only. A RAW without a usable preview cannot be shown. |
 | Editor compatibility | XMP sidecars are not yet checked in Lightroom or other editors. |
-| CI | The [GitHub Actions workflow](.github/workflows/release.yml) is configured to test and package Windows x64, macOS Apple Silicon, and `ubuntu-latest` x64. |
+| CI | The [CI and release workflow](.github/workflows/release.yml) runs workspace tests on pull requests and pushes to `main` for Windows x64, macOS Apple Silicon, and two Linux runners. Ubuntu 24.04 tests from source; the other runners also build and smoke-test packages. |
 
 Local builds have opened HEIF photos with the bundled libheif decoder on Windows, macOS, and Ubuntu 24.04.
 
