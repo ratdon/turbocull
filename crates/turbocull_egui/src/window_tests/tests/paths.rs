@@ -31,24 +31,36 @@ pub(super) fn frame_with(
 /// Rects of the last frame's interactive widgets whose label or hint is `name`.
 pub(super) fn widgets(context: &eframe::egui::Context, name: &str) -> Vec<Rect> {
     context.viewport(|viewport| {
-        [&viewport.this_pass.widgets, &viewport.prev_pass.widgets]
-            .into_iter()
-            .find(|widgets| widgets.layers().next().is_some())
-            .map(|widgets| {
-                widgets
-                    .layers()
-                    .flat_map(|(_, rects)| rects.iter())
-                    .filter(|widget| {
-                        widgets.info(widget.id).is_some_and(|info| {
-                            info.label.as_deref() == Some(name)
-                                || info.hint_text.as_deref() == Some(name)
-                        })
-                    })
-                    .map(|widget| widget.rect)
-                    .collect()
+        // After run_ui, egui swaps the completed pass into prev_pass.
+        let widgets = &viewport.prev_pass.widgets;
+        widgets
+            .layers()
+            .flat_map(|(_, rects)| rects.iter())
+            .filter(|widget| {
+                widgets.info(widget.id).is_some_and(|info| {
+                    info.label.as_deref() == Some(name) || info.hint_text.as_deref() == Some(name)
+                })
             })
-            .unwrap_or_default()
+            .map(|widget| widget.rect)
+            .collect()
     })
+}
+
+#[test]
+fn widget_lookup_uses_the_latest_completed_frame() {
+    let context = debug_context();
+    let draw = |label| {
+        let mut output = context.run_ui(Default::default(), |ui| {
+            let _ = ui.button(label);
+        });
+        output.textures_delta.clear();
+    };
+    draw("Old control");
+    assert_eq!(widgets(&context, "Old control").len(), 1);
+
+    draw("New control");
+    assert!(widgets(&context, "Old control").is_empty());
+    assert_eq!(widgets(&context, "New control").len(), 1);
 }
 
 pub(super) fn click(app: &mut DesktopApp, context: &eframe::egui::Context, name: &str) {
