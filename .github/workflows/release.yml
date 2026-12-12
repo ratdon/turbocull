@@ -18,8 +18,14 @@ jobs:
       matrix:
         os: [windows-2022, macos-15, ubuntu-latest, ubuntu-24.04]
         include:
+          - os: windows-2022
+            name: Windows
           - os: macos-15
             name: macos
+          - os: ubuntu-latest
+            name: Linux
+          - os: ubuntu-24.04
+            name: Linux - source tests
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     env:
