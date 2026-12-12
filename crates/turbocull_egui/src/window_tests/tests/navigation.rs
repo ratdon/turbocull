@@ -3,7 +3,7 @@
 use super::*;
 
 #[test]
-fn paced_skimming_steps_per_interval_and_pauses_background_only_above_the_rate() {
+fn held_navigation_keys_skim_in_order_and_allow_ratings() {
     use eframe::egui::{Event, Key, Modifiers};
     let _preview_guard = PREVIEW_TEST_LOCK
         .lock()
@@ -45,8 +45,6 @@ fn paced_skimming_steps_per_interval_and_pauses_background_only_above_the_rate()
     let context = eframe::egui::Context::default();
     let mut frame = eframe::Frame::_new_kittest();
     let mut settings = turbocull_core::settings::Settings::default();
-    // Longer than a debug-build frame (measured 100-220 ms on Win11, 2026-10-21), so the
-    // repeat frame after a tap is always inside the start delay.
     settings.navigation.skim_start_delay_ms = 400;
     settings.navigation.skim_interval_ms = 100;
     settings.navigation.show_every_photo = false;
@@ -64,9 +62,18 @@ fn paced_skimming_steps_per_interval_and_pauses_background_only_above_the_rate()
     let small_machine = std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get)
         <= turbocull_core::jobs::FOREGROUND_RESERVED_CORES;
 
-    // Navigating at 12 photos/s keeps neighbours loading (inputs in the past, so these
-    // pauses have ended before the skimming below).
+    // Use past inputs so any pauses have ended before the skimming below.
     let start = Instant::now() - Duration::from_secs(10);
+    for step in 0..4u32 {
+        app.pace.record(start + Duration::from_millis(100) * step);
+    }
+    app.pause_during_rapid_navigation(app.pace.last().unwrap());
+    assert_eq!(
+        paused(&app),
+        None,
+        "steady skimming at ten photos per second does not pause background work"
+    );
+    // Navigating at 12 photos/s only pauses background work on small machines.
     app.pace = NavigationPace::default();
     for step in 0..4u32 {
         app.pace.record(start + Duration::from_secs(1) / 12 * step);
@@ -132,24 +139,33 @@ fn paced_skimming_steps_per_interval_and_pauses_background_only_above_the_rate()
     // A tap moves one photo; operating-system repeats while held are ignored.
     render(&mut app, vec![key(Key::ArrowRight, true, false)]);
     assert_eq!(index(&app), 1);
-    render(&mut app, vec![key(Key::ArrowRight, true, true)]);
-    render(&mut app, vec![key(Key::ArrowRight, false, false)]);
+    render(
+        &mut app,
+        vec![
+            key(Key::ArrowRight, true, true),
+            key(Key::ArrowRight, false, false),
+        ],
+    );
     assert_eq!(index(&app), 1, "a repeat event is not a step");
     assert!(!app.skimming);
 
-    // Holding skims after the start delay, one photo per interval, never skipping one.
+    // Exact interval boundaries are covered by the core Skimmer tests with explicit times.
+    // Here the worker and frames may take arbitrarily long to present the next photo.
     settle(&mut app, &mut render);
-    let held = Instant::now();
     render(&mut app, vec![key(Key::ArrowRight, true, false)]);
     assert_eq!(index(&app), 2);
-    let mut steps = vec![(2, held)];
+    let start = Instant::now();
+    let mut last = 2;
     let mut rated = None;
-    while held.elapsed() < Duration::from_millis(1_000) {
+    while last < 4 || rated.is_none() {
+        assert!(start.elapsed() < Duration::from_secs(10), "skim timed out");
         if rated.is_none() && app.skimming && app.displayed_editable() {
             // A rating key while skimming rates the photo displayed when it is processed.
             let displayed = app.selected_photo.clone().unwrap();
-            render(&mut app, vec![key(Key::Num3, true, false)]);
-            render(&mut app, vec![key(Key::Num3, false, false)]);
+            render(
+                &mut app,
+                vec![key(Key::Num3, true, false), key(Key::Num3, false, false)],
+            );
             rated = Some(displayed);
         } else {
             render(&mut app, Vec::new());
@@ -162,30 +178,14 @@ fn paced_skimming_steps_per_interval_and_pauses_background_only_above_the_rate()
             );
         }
         let now = index(&app);
-        if now != steps.last().unwrap().0 {
-            assert_eq!(now, steps.last().unwrap().0 + 1, "no photo is skipped");
-            steps.push((now, Instant::now()));
-        }
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    assert!(steps.len() >= 3, "skimmed {steps:?}");
-    assert!(
-        steps[1].1.duration_since(held) >= Duration::from_millis(400),
-        "the first skim step waits for the start delay"
-    );
-    for pair in steps[1..].windows(2) {
         assert!(
-            pair[1].1.duration_since(pair[0].1) >= Duration::from_millis(95),
-            "{steps:?}"
+            now == last || now == last + 1,
+            "skipped from {last} to {now}"
         );
+        last = now;
+        std::thread::yield_now();
     }
     assert!(app.skimming);
-    // Ten photos per second stays below the rapid-navigation rate: only the two quick
-    // taps before the hold paused background work, never the steady skim steps.
-    assert_eq!(
-        paused(&app).is_some_and(|until| until > steps[1].1),
-        small_machine
-    );
     let rated = rated.expect("a rating while skimming");
     let stored = app
         .folder
@@ -207,8 +207,8 @@ fn paced_skimming_steps_per_interval_and_pauses_background_only_above_the_rate()
     render(&mut app, vec![key(Key::ArrowRight, false, false)]);
     let stopped = index(&app);
     assert!(!app.skimming);
+    assert!(app.skimmer.held_direction().is_none());
     assert!(app.presented_since >= released_at);
-    std::thread::sleep(Duration::from_millis(250));
     render(&mut app, Vec::new());
     assert_eq!(index(&app), stopped);
 

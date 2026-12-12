@@ -22,10 +22,12 @@ pub(super) fn folders(root: &Path) -> (PathBuf, PathBuf) {
     (source, target)
 }
 
-pub(super) fn plain_app(root: &Path) -> DesktopApp {
+pub(super) fn plain_app(root: &Path, context: &eframe::egui::Context) -> DesktopApp {
     let mut app = DesktopApp::new(Default::default());
     app.lock_directory = Some(root.join("locks"));
     app.plain.journal = Some(root.join("plain-jobs.sqlite"));
+    // Finish the startup recovery check before a test can start a worker directly.
+    frame_with(&mut app, context, Vec::new());
     app
 }
 
@@ -63,7 +65,7 @@ fn file_operations_copies_another_folder_and_routes_the_open_folder() {
     let root = scratch("window-plain-copy");
     let (source, target) = folders(&root);
     let context = debug_context();
-    let mut app = plain_app(&root);
+    let mut app = plain_app(&root, &context);
     app.run_command(Command::FileOperations, &context);
     app.plain.source = source.display().to_string();
     app.plain.target = target.display().to_string();
@@ -169,7 +171,7 @@ fn an_interrupted_copy_asks_finish_or_roll_back_at_the_next_start() {
     let context = debug_context();
 
     // Later changes nothing; the next start asks again.
-    let mut app = plain_app(&root);
+    let mut app = plain_app(&root, &context);
     settle(&mut app, &context);
     assert_eq!(app.plain.interrupted.len(), 1);
     assert_eq!(
@@ -182,7 +184,7 @@ fn an_interrupted_copy_asks_finish_or_roll_back_at_the_next_start() {
     assert_eq!(plain::interrupted_jobs(&journal).unwrap().len(), 1);
     stop_app(app);
 
-    let mut app = plain_app(&root);
+    let mut app = plain_app(&root, &context);
     settle(&mut app, &context);
     click(&mut app, &context, "Finish");
     wait_for_plain_jobs(&mut app, &context);
@@ -199,7 +201,7 @@ fn file_operations_renames_another_folder_and_routes_the_open_folder() {
     let root = scratch("window-plain-rename");
     let (source, target) = folders(&root);
     let context = debug_context();
-    let mut app = plain_app(&root);
+    let mut app = plain_app(&root, &context);
     app.run_command(Command::FileOperations, &context);
     app.plain.form.choice = PlainChoice::Rename;
     app.plain.form.template = "{seq:2}_{name}".into();
@@ -295,7 +297,7 @@ fn a_read_only_source_with_newer_local_edits_asks_which_decisions_travel() {
     }
     let before = fs::read(source.join(".turbocull.db")).unwrap();
     let context = debug_context();
-    let mut app = plain_app(&root);
+    let mut app = plain_app(&root, &context);
     app.settings.read_only_source = true;
     app.plain.source = source.display().to_string();
     app.plain.target = target.display().to_string();
@@ -355,7 +357,7 @@ fn the_same_photo_asks_replace_then_different_decisions() {
         .unwrap();
     session.close_and_clean_up(SqliteDurability::Full).unwrap();
     let context = debug_context();
-    let mut app = plain_app(&root);
+    let mut app = plain_app(&root, &context);
     app.plain.source = source.display().to_string();
     app.plain.target = target.display().to_string();
     app.start_plain_job();
