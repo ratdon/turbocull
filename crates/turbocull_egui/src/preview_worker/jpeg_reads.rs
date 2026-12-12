@@ -40,66 +40,7 @@ impl JpegReads {
         state.budget = (spare.unwrap_or(0) / 32).min(64 << 20);
         state.trim();
     }
-}
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use turbocull_core::review::PhotoRecordKey;
-
-    #[test]
-    fn grid_and_viewer_share_one_read_until_the_version_or_budget_changes() {
-        let reads = JpegReads::default();
-        reads.set_budget(Some(32 << 20));
-        let key = (
-            PhotoRecordKey {
-                relative_path: "photo.jpg".into(),
-                metadata_hash: "photo".into(),
-            },
-            vec![1],
-        );
-        let token = CancellationToken::default();
-        let count = std::cell::Cell::new(0);
-        let read = || {
-            count.set(count.get() + 1);
-            Ok((
-                EmbeddedPreview {
-                    jpeg: vec![0; 128],
-                    width: 40,
-                    height: 20,
-                    orientation: 6,
-                    orientation_ignored: false,
-                    icc_profile: Some(vec![1, 2, 3]),
-                    source_srgb: false,
-                    pixels: None,
-                    skipped: None,
-                    medium: None,
-                    largest: None,
-                },
-                CameraMetadata::default(),
-            ))
-        };
-        let grid = reads.load(key.clone(), &token, || Ok(()), read).unwrap();
-        let viewer = reads.load(key.clone(), &token, || Ok(()), read).unwrap();
-        assert!(Arc::ptr_eq(&grid, &viewer));
-        assert_eq!(count.get(), 1);
-        assert!(
-            reads
-                .load(key.clone(), &token, || Err("changed".into()), read)
-                .is_err()
-        );
-        assert_eq!(count.get(), 1);
-        let mut next = key.clone();
-        next.1 = vec![2];
-        reads.load(next, &token, || Ok(()), read).unwrap();
-        assert_eq!(count.get(), 2);
-        reads.set_budget(None);
-        reads.load(key, &token, || Ok(()), read).unwrap();
-        assert_eq!(count.get(), 3);
-    }
-}
-
-impl JpegReads {
     pub(super) fn load(
         &self,
         key: PreviewKey,
@@ -162,5 +103,62 @@ impl JpegReads {
             flight.1.notify_all();
             return result;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use turbocull_core::review::PhotoRecordKey;
+
+    #[test]
+    fn grid_and_viewer_share_one_read_until_the_version_or_budget_changes() {
+        let reads = JpegReads::default();
+        reads.set_budget(Some(32 << 20));
+        let key = (
+            PhotoRecordKey {
+                relative_path: "photo.jpg".into(),
+                metadata_hash: "photo".into(),
+            },
+            vec![1],
+        );
+        let token = CancellationToken::default();
+        let count = std::cell::Cell::new(0);
+        let read = || {
+            count.set(count.get() + 1);
+            Ok((
+                EmbeddedPreview {
+                    jpeg: vec![0; 128],
+                    width: 40,
+                    height: 20,
+                    orientation: 6,
+                    orientation_ignored: false,
+                    icc_profile: Some(vec![1, 2, 3]),
+                    source_srgb: false,
+                    pixels: None,
+                    skipped: None,
+                    medium: None,
+                    largest: None,
+                },
+                CameraMetadata::default(),
+            ))
+        };
+        let grid = reads.load(key.clone(), &token, || Ok(()), read).unwrap();
+        let viewer = reads.load(key.clone(), &token, || Ok(()), read).unwrap();
+        assert!(Arc::ptr_eq(&grid, &viewer));
+        assert_eq!(count.get(), 1);
+        assert!(
+            reads
+                .load(key.clone(), &token, || Err("changed".into()), read)
+                .is_err()
+        );
+        assert_eq!(count.get(), 1);
+        let mut next = key.clone();
+        next.1 = vec![2];
+        reads.load(next, &token, || Ok(()), read).unwrap();
+        assert_eq!(count.get(), 2);
+        reads.set_budget(None);
+        reads.load(key, &token, || Ok(()), read).unwrap();
+        assert_eq!(count.get(), 3);
     }
 }

@@ -10,11 +10,8 @@ class Turbocull < Formula
   depends_on "jpeg-turbo"
   depends_on "libheif"
 
-  def fetch
-    system "cargo", "fetch", "--locked"
-  end
-
   def install
+    system "cargo", "fetch", "--locked"
     system "cargo", "build", "--release", "--frozen", "-p", "turbocull_egui", "--bin", "turbocull"
     libexec.install "target/release/turbocull"
     (bin/"turbocull").write_env_script libexec/"turbocull",

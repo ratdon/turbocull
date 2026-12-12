@@ -470,18 +470,21 @@ mod tests {
                 .chain(&roots.drives)
                 .all(|location| location.path.is_absolute())
         );
-        // `same_folder` compares text, not aliases. On macOS the temporary folder is a symbolic
-        // link (`/var` to `/private/var`), so compare against the resolved root there; Windows
-        // keeps the unresolved root so the verbatim `\\?\` prefix is still checked.
-        let base = if cfg!(windows) {
-            root.clone()
-        } else {
-            root.canonicalize().unwrap()
-        };
+        // `same_folder` compares text, not aliases such as a temp path containing a short name.
+        let base = root.canonicalize().unwrap();
         let canonical = root.join("beta").canonicalize().unwrap();
         assert!(same_folder(&canonical, &base.join("beta")));
         assert!(!same_folder(&canonical, &base.join("Alpha")));
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn same_folder_ignores_windows_verbatim_prefix() {
+        assert!(same_folder(
+            Path::new(r"\\?\C:\temp\beta"),
+            Path::new(r"C:\temp\beta"),
+        ));
     }
 
     #[test]
