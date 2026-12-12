@@ -12,11 +12,14 @@ permissions:
 
 jobs:
   build:
-    name: Test and package (${{ matrix.os }})
+    name: Test and package (${{ matrix.name || matrix.os }})
     strategy:
       fail-fast: false
       matrix:
         os: [windows-2022, macos-15, ubuntu-latest, ubuntu-24.04]
+        include:
+          - os: macos-15
+            name: macos
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     env:
