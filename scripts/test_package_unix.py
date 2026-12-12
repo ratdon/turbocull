@@ -581,6 +581,11 @@ class PackagingTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Reached relocation"):
                 pack.package_with_manifest(manifest, "linux", None, self.root)
         calls = run.call_args_list
+        fetch = next(call for call in calls if call.args == ("cargo", "fetch", "--locked"))
+        about = next(call for call in calls
+                     if call.args[:4] == ("cargo-about", "about", "generate", "--frozen"))
+        self.assertLess(calls.index(fetch), calls.index(about))
+        self.assertEqual(fetch.kwargs, about.kwargs)
         build = next(call for call in calls if call.args[:2] == ("cargo", "build"))
         self.assertEqual(build.kwargs["env"]["TURBOJPEG_LIB_DIR"],
                          str(self.root / "prefix/lib"))
@@ -712,6 +717,12 @@ int main(int argc, char **argv) {
             metadata["resolve"]["nodes"].append({"id": crate, "deps": []})
         manifest = self.manifest([item])
         real_run = pack.run
+        real_which = shutil.which
+
+        def fake_which(tool):
+            if tool in ("cargo", "cargo-about", "rustc"):
+                return tool
+            return real_which(tool)
 
         def fake_build(*args, **kwargs):
             if macos and args[0].endswith("/turbocull") and args[1:] in (
@@ -732,7 +743,9 @@ int main(int argc, char **argv) {
 
         args = argparse.Namespace(platform="macos" if macos else "linux", native_manifest=manifest,
                                   crate_notices=None)
-        with patch.object(pack, "ROOT", self.root), patch.object(pack, "run", side_effect=fake_build):
+        with patch.object(pack, "ROOT", self.root), \
+                patch.object(pack.shutil, "which", side_effect=fake_which), \
+                patch.object(pack, "run", side_effect=fake_build):
             pack.package(args)
             archive = self.root / "dist/turbocull-0.1.0-test-host.tar.gz"
             checksum = Path(str(archive) + ".sha256")

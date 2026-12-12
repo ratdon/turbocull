@@ -332,6 +332,8 @@ def package_with_manifest(manifest_path, system, crate_overrides, kit=None):
         crate_notices(metadata, stage, defaults, base)
         require(run("cargo-about", "--version").strip() == "cargo-about 0.9.3",
                 "Packaging requires cargo-about 0.9.3")
+        # cargo-about filters targets only after resolving workspace metadata.
+        run("cargo", "fetch", "--locked", cwd=ROOT, env=env)
         about = json.loads(run("cargo-about", "about", "generate", "--frozen", "--fail",
                                "--target", host, "--manifest-path",
                                str(ROOT / "crates/turbocull_egui/Cargo.toml"), "--config",

@@ -594,6 +594,9 @@ fn pinned_neighbour_reuses_ram_alongside_a_cached_texture() {
     let key = preview_key(&second);
     let start = Instant::now();
     let (cached, source_size) = loop {
+        // Inserting the texture can cancel in-flight reservations. Poll as a frame does
+        // so the prefetch can be retried after those decodes release their reservations.
+        app.check_low_memory();
         app.check_previews(&context);
         if let Some(cached) = app.pinned_previews.ready_ram(&key) {
             break cached;
