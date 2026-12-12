@@ -103,7 +103,7 @@ jobs:
           tap="$RUNNER_TEMP/turbocull-tap"
           mkdir -p "$tap/Formula"
           sed -e "s|https://github.com/ratdon/TurboCull.git|file://$GITHUB_WORKSPACE|" \
-              -e 's/branch: "main"/branch: "turbocull-ci"/' \
+              -e 's/branch: "main"/branch: "turbocull-ci", using: :git/' \
               Formula/turbocull.rb > "$tap/Formula/turbocull.rb"
           git -C "$tap" init -b main
           git -C "$tap" add Formula/turbocull.rb
