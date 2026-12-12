@@ -17,11 +17,35 @@ fn ask(app: &mut DesktopApp, target: &Path) {
     assert!(app.plain.error.is_none(), "{:?}", app.plain.error);
 }
 
+fn assert_no_plain_failure(app: &DesktopApp) {
+    let problems: Vec<_> = app
+        .problems
+        .entries()
+        .map(|(_, problem)| problem)
+        .filter(|problem| {
+            matches!(
+                problem.kind,
+                ProblemKind::TransferRefused | ProblemKind::DatabaseFailed
+            )
+        })
+        .collect();
+    assert!(
+        problems.is_empty(),
+        "file operations reported: {problems:?}"
+    );
+    assert!(app.plain.failure.is_none(), "{:?}", app.plain.failure);
+    assert!(
+        app.plain.interrupted.is_empty(),
+        "unexpected recovery prompt"
+    );
+}
+
 /// Frames until no plain job runs, asks or waits.
 fn drain(app: &mut DesktopApp, context: &eframe::egui::Context) {
     let start = std::time::Instant::now();
     while app.plain_busy() || app.plain_queued() {
         wait_for_plain_jobs(app, context);
+        assert_no_plain_failure(app);
         assert!(
             app.plain.collision_question.is_none(),
             "unexpected question"
@@ -37,7 +61,7 @@ fn plain_jobs_wait_in_order_and_each_asks_when_it_starts() {
     let (second, third) = (root.join("second"), root.join("third"));
     fs::create_dir_all(&second).unwrap();
     let context = debug_context();
-    let mut app = plain_app(&root);
+    let mut app = plain_app(&root, &context);
     app.plain.source = source.display().to_string();
     ask(&mut app, &target);
     assert_eq!(app.plain.jobs.len(), 1);
@@ -67,13 +91,13 @@ fn plain_jobs_wait_in_order_and_each_asks_when_it_starts() {
     let start = std::time::Instant::now();
     while app.plain.collision_question.is_none() {
         frame_with(&mut app, &context, Vec::new());
+        assert_no_plain_failure(&app);
         assert!(
-            start.elapsed() < Duration::from_secs(10),
-            "no question: {:?} {:?} {}",
-            app.plain.failure,
+            app.plain.collision_question.is_some() || app.plain_running() || app.plain_queued(),
+            "queue went idle without a collision question: {:?}",
             app.plain.message,
-            app.plain.queue.len()
         );
+        assert!(start.elapsed() < Duration::from_secs(10), "queue timed out");
         std::thread::yield_now();
     }
     assert_eq!(names(&target), ["A.ARW", "A.JPG", "B.ARW"]);
@@ -86,7 +110,7 @@ fn plain_jobs_wait_in_order_and_each_asks_when_it_starts() {
     );
     click(&mut app, &context, "Rename");
     drain(&mut app, &context);
-    assert!(app.plain.failure.is_none(), "{:?}", app.plain.failure);
+    assert_no_plain_failure(&app);
     assert_eq!(
         names(&target),
         ["A-1.ARW", "A-1.JPG", "A.ARW", "A.JPG", "B-1.ARW", "B.ARW"]
@@ -108,6 +132,7 @@ fn plain_jobs_wait_in_order_and_each_asks_when_it_starts() {
     assert_eq!(app.plain.queue.len(), MAX_WAITING);
     app.drop_plain_queue();
     wait_for_plain_jobs(&mut app, &context);
+    assert_no_plain_failure(&app);
     stop_app(app);
     fs::remove_dir_all(root).unwrap();
 }
@@ -117,7 +142,7 @@ fn a_waiting_move_starts_when_the_conversion_of_its_source_ends() {
     let root = scratch("window-plain-queue-conversion");
     let (source, target) = folders(&root);
     let context = debug_context();
-    let mut app = plain_app(&root);
+    let mut app = plain_app(&root, &context);
     let (sender, receiver) = mpsc::sync_channel::<ConvertEvent>(4);
     let resolved = fs::canonicalize(&source).unwrap();
     app.add_conversion(
@@ -145,7 +170,7 @@ fn a_waiting_move_starts_when_the_conversion_of_its_source_ends() {
         .unwrap();
     frame_with(&mut app, &context, Vec::new());
     drain(&mut app, &context);
-    assert!(app.plain.failure.is_none(), "{:?}", app.plain.failure);
+    assert_no_plain_failure(&app);
     assert_eq!(names(&target), ["A.ARW", "A.JPG", "B.ARW"]);
     assert_eq!(names(&source), ["notes.txt"]);
     stop_app(app);
@@ -166,7 +191,7 @@ fn quitting_with_waiting_jobs_waits_for_all_or_only_the_current_job() {
             fs::create_dir_all(folder).unwrap();
         }
         fs::write(other.join("C.ARW"), b"third raw").unwrap();
-        let mut app = plain_app(&root);
+        let mut app = plain_app(&root, &context);
         // The waiting Move stays in the queue until this conversion of its source ends.
         let (sender, receiver) = mpsc::sync_channel::<ConvertEvent>(4);
         let resolved = fs::canonicalize(&other).unwrap();
@@ -201,6 +226,7 @@ fn quitting_with_waiting_jobs_waits_for_all_or_only_the_current_job() {
             std::thread::yield_now();
         }
         assert!(!app.plain_busy() && !app.plain_queued());
+        assert_no_plain_failure(&app);
         assert_eq!(names(&target.join(answer)), ["A.ARW", "A.JPG", "B.ARW"]);
         if waits {
             assert_eq!(names(&second), ["C.ARW"]);

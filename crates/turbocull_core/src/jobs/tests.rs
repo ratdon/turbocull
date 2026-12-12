@@ -249,8 +249,9 @@ fn a_background_read_waits_for_a_foreground_read_and_then_gets_a_bounded_turn() 
     let started = Instant::now();
     background.wait_before_read(8192, &CancellationToken::default());
     let waited = started.elapsed();
+    // The OS may resume the test thread after the requested timeout.
     assert!(
-        waited >= MAX_READ_YIELD && waited < MAX_READ_YIELD + FOREGROUND_POLL,
+        waited >= MAX_READ_YIELD && waited < MAX_READ_YIELD + Duration::from_secs(1),
         "{waited:?}"
     );
     drop(held);

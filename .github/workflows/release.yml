@@ -12,11 +12,20 @@ permissions:
 
 jobs:
   build:
-    name: Test and package (${{ matrix.os }})
+    name: Test and package (${{ matrix.name || matrix.os }})
     strategy:
       fail-fast: false
       matrix:
         os: [windows-2022, macos-15, ubuntu-latest, ubuntu-24.04]
+        include:
+          - os: windows-2022
+            name: Windows
+          - os: macos-15
+            name: macos
+          - os: ubuntu-latest
+            name: Linux
+          - os: ubuntu-24.04
+            name: Linux - source tests
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     env:
@@ -100,7 +109,7 @@ jobs:
           tap="$RUNNER_TEMP/turbocull-tap"
           mkdir -p "$tap/Formula"
           sed -e "s|https://github.com/ratdon/TurboCull.git|file://$GITHUB_WORKSPACE|" \
-              -e 's/branch: "main"/branch: "turbocull-ci"/' \
+              -e 's/branch: "main"/branch: "turbocull-ci", using: :git/' \
               Formula/turbocull.rb > "$tap/Formula/turbocull.rb"
           git -C "$tap" init -b main
           git -C "$tap" add Formula/turbocull.rb

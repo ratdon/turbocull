@@ -251,6 +251,8 @@ if __name__ == "__main__":
     root = scripts.parent
     version = subprocess.check_output(["cargo-about", "--version"], encoding="utf-8")
     require(version.strip() == "cargo-about 0.9.3", "Packaging requires cargo-about 0.9.3")
+    # cargo-about filters targets only after resolving workspace metadata.
+    subprocess.run(["cargo", "fetch", "--locked"], cwd=root, check=True)
     metadata = json.loads(subprocess.check_output(
         ["cargo", "metadata", "--format-version", "1", "--frozen",
          "--filter-platform", args.target], cwd=root))
