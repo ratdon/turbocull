@@ -39,9 +39,11 @@ Local smoke tests and hands-on checks do not certify assets built from a differe
 
 To enable automatic **draft** creation, set `TURBOCULL_DRAFT_RELEASES` to `true` under **Settings > Secrets and variables > Actions > Variables**. The release job uses the built-in token with `contents: write`; repository rules must allow it to create `v*` tags and releases. Without the variable, CI still uploads artifacts but creates no tag or draft.
 
-After the entire matrix passes, CI calls the [release workflow](../.github/workflows/release.yml) in the same run. It checks the tested commit's workspace version, skips existing tags, verifies all four packages and checksums, and creates `v<version>` at the tested SHA if it is still the tip of `main`. Any untagged version is eligible, including a version whose first build failed and was fixed in a later push. Do not push tags manually. The draft includes the eight files and generated notes; prerelease versions are marked automatically. Review the exact assets and notes, then publish manually. GitHub provides source archives separately.
+After the entire matrix passes, CI calls the [release workflow](../.github/workflows/release.yml) in the same run. It checks the tested commit's workspace version, verifies all four packages and checksums, and creates `v<version>` at the tested SHA if it is still the tip of `main`. No manual tag push is needed. An existing lightweight or annotated tag is reused only if it resolves to the tested commit. Tags on other commits and existing drafts or releases are skipped. The draft includes the eight files and generated notes; prerelease versions are marked automatically. Review the exact assets and notes, then publish manually. GitHub provides source archives separately.
 
 If drafting fails, inspect **Releases** for a partial draft. Remove only the incomplete draft, keeping the tag, then choose **Re-run failed jobs** on the original CI run while its artifacts are available. A retry can reuse the tag only at that run's SHA. Never move an existing tag to a different build.
+
+If CI succeeded but the draft is missing, select **Actions > Release > Run workflow** on `main`. Enter the numeric run ID from the original CI run URL (`actions/runs/<id>`). Recovery requires a successful `main` push to the CI workflow, unexpired artifacts and an existing tag matching that run's commit. It does not rebuild, create a tag or replace an existing release.
 
 ## Runtime dependencies and notices in CI
 

@@ -2,13 +2,21 @@ name: Release
 
 on:
   workflow_call:
+  workflow_dispatch:
+    inputs:
+      ci_run_id:
+        description: Successful main CI run ID to recover a draft for an existing tag
+        required: true
+        type: string
 
 permissions:
+  actions: read
   contents: write
 
 jobs:
   draft:
     name: Create draft release
+    if: github.ref == 'refs/heads/main' && vars.TURBOCULL_DRAFT_RELEASES == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -17,27 +25,51 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          RECOVERY_RUN: ${{ inputs.ci_run_id }}
         run: |
-          gh api "repos/$GITHUB_REPOSITORY/contents/Cargo.toml?ref=$GITHUB_SHA" \
+          repo="repos/$GITHUB_REPOSITORY"
+          sha=$GITHUB_SHA
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            [[ "$RECOVERY_RUN" =~ ^[0-9]+$ ]] || { echo "::error::Expected a numeric CI run ID"; exit 1; }
+            sha=$(gh api "$repo/actions/runs/$RECOVERY_RUN" --jq '
+              select(.path == ".github/workflows/ci.yml" and .event == "push" and
+                     .head_branch == "main" and .conclusion == "success") | .head_sha')
+            [[ -n "$sha" ]] || { echo "::error::Expected a successful main push CI run"; exit 1; }
+          fi
+          gh api "$repo/contents/Cargo.toml?ref=$sha" \
             -H 'Accept: application/vnd.github.raw+json' > Cargo.toml
           version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')
           tag="v$version"
-          target=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" \
-            --jq ".[] | select(.ref == \"refs/tags/$tag\") | .object.sha")
-          if [[ -n "$target" ]]; then
-            # A failed attempt may already have created the tag.
-            if [[ "$target" != "$GITHUB_SHA" || "$GITHUB_RUN_ATTEMPT" == 1 ]]; then
-              echo "$tag already exists; skipping release."
+          ref=$(gh api "$repo/git/matching-refs/tags/$tag" \
+            --jq ".[] | select(.ref == \"refs/tags/$tag\") | .ref")
+          if [[ -n "$ref" ]]; then
+            # Resolve annotated tags to commits, not tag object IDs.
+            target=$(gh api "$repo/commits/$ref" --jq '.sha')
+            if [[ "$target" != "$sha" ]]; then
+              echo "$tag points to $target, not the tested commit $sha."
+              if [[ -n "$RECOVERY_RUN" ]]; then exit 1; fi
               exit 0
             fi
-            echo "Reusing $tag at $target on retry."
+            echo "Reusing $tag at $target."
             echo "reuse=true" >> "$GITHUB_OUTPUT"
+          elif [[ -n "$RECOVERY_RUN" ]]; then
+            echo "::error::Recovery requires an existing $tag tag."
+            exit 1
           fi
+          release=$(gh api --paginate "$repo/releases?per_page=100" \
+            --jq ".[] | select(.tag_name == \"$tag\") | .html_url")
+          if [[ -n "$release" ]]; then
+            echo "Release or draft already exists: $release"
+            exit 0
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
       - uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
         if: steps.version.outputs.tag != ''
         with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.ci_run_id || github.run_id }}
           path: release-assets
           merge-multiple: true
 
@@ -49,6 +81,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ steps.version.outputs.tag }}
+          SHA: ${{ steps.version.outputs.sha }}
           REUSE: ${{ steps.version.outputs.reuse }}
         run: |
           assets=()
@@ -60,13 +93,13 @@ jobs:
           done
           if [[ "$REUSE" != true ]]; then
             head=$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq '.object.sha')
-            if [[ "$head" != "$GITHUB_SHA" ]]; then
+            if [[ "$head" != "$SHA" ]]; then
               echo "main has advanced; leaving release to the newer CI run."
               exit 0
             fi
-            gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA"
+            gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$TAG" -f sha="$SHA"
           fi
-          flags=(--verify-tag --draft --generate-notes --target "$GITHUB_SHA")
+          flags=(--verify-tag --draft --generate-notes --target "$SHA")
           if [[ "${TAG%%+*}" == *-* ]]; then
             flags+=(--prerelease)
           fi

@@ -215,5 +215,6 @@ jobs:
     needs: build
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.TURBOCULL_DRAFT_RELEASES == 'true'
     permissions:
+      actions: read
       contents: write
     uses: ./.github/workflows/release.yml
