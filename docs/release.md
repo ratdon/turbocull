@@ -25,7 +25,7 @@
 
 ## Build and draft releases
 
-[GitHub Actions](../.github/workflows/release.yml) tests and packages on Windows x64, macOS Apple Silicon, and `ubuntu-latest` x64. Ubuntu 24.04 x64 runs workspace tests and a runtime decoder probe from source; it does not produce an archive or verify that the release archive runs on 24.04. Pull requests and pushes to `main` check the packages without uploading them. Manual branch runs also upload packages and checksums for testing without making a release. See [runner testing](contribute.md#test-on-a-github-hosted-runner) and follow the [tagging steps](contribute.md#pushes-ci-and-tags) after the version commit passes CI. A release tag must match the workspace version exactly.
+[CI](../.github/workflows/ci.yml) tests and packages on Windows x64, macOS Apple Silicon, and `ubuntu-latest` x64. Ubuntu 24.04 x64 runs workspace tests and a runtime decoder probe from source; it does not produce an archive or verify that the release archive runs on 24.04. Pull requests check packages without uploading them. Pushes to `main` and [manual CI runs](contribute.md#test-on-a-github-hosted-runner) upload packages and checksums. Only pushes to `main` can trigger a release.
 
 | Runner | Tagged assets (each with a `.sha256` file) |
 | :--- | :--- |
@@ -37,9 +37,11 @@ Local packaging scripts let Cargo sync `Cargo.lock` before any release build, wh
 
 Local smoke tests and hands-on checks do not certify assets built from a different revision or toolchain. Repeat checks against the exact public package and record which OS, installer or archive, and workflows were exercised.
 
-To enable automatic **draft** creation, go to **Settings > Secrets and variables > Actions > Variables** and set the repository variable `TURBOCULL_DRAFT_RELEASES` to `true` before pushing the tag. Without it, tests and packaging still run, but the draft job is skipped and the tag's packages are available only as workflow artifacts unless uploaded manually.
+To enable automatic **draft** creation, set `TURBOCULL_DRAFT_RELEASES` to `true` under **Settings > Secrets and variables > Actions > Variables**. The release job uses the built-in token with `contents: write`; repository rules must allow it to create `v*` tags and releases. Without the variable, CI still uploads artifacts but creates no tag or draft.
 
-Push the `v`-prefixed tag directly from Git. A tag without `v` does not trigger the workflow, and an existing release for the same tag prevents CI from creating its draft. The draft job waits for the entire matrix, requires the four expected packages, and verifies their checksum files. GitHub also provides source archives for the tag. CI does not publish the draft; review the exact assets before making them public. Mark alpha, beta, or release-candidate builds as prereleases when publishing.
+After the entire matrix passes, CI calls the [release workflow](../.github/workflows/release.yml) in the same run. It checks the tested commit's workspace version, skips existing tags, verifies all four packages and checksums, and creates `v<version>` at the tested SHA if it is still the tip of `main`. Any untagged version is eligible, including a version whose first build failed and was fixed in a later push. Do not push tags manually. The draft includes the eight files and generated notes; prerelease versions are marked automatically. Review the exact assets and notes, then publish manually. GitHub provides source archives separately.
+
+If drafting fails, inspect **Releases** for a partial draft. Remove only the incomplete draft, keeping the tag, then choose **Re-run failed jobs** on the original CI run while its artifacts are available. A retry can reuse the tag only at that run's SHA. Never move an existing tag to a different build.
 
 ## Runtime dependencies and notices in CI
 
