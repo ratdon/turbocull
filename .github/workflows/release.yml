@@ -99,7 +99,10 @@ jobs:
             fi
             gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$TAG" -f sha="$SHA"
           fi
-          flags=(--verify-tag --draft --generate-notes --target "$SHA")
+          target=$(gh api "repos/$GH_REPO/commits/refs/tags/$TAG" --jq '.sha')
+          [[ "$target" == "$SHA" ]] || { echo "::error::$TAG no longer points to $SHA"; exit 1; }
+          # An explicit historical --target can require workflow write access even for an existing tag.
+          flags=(--verify-tag --draft --generate-notes)
           if [[ "${TAG%%+*}" == *-* ]]; then
             flags+=(--prerelease)
           fi
