@@ -10,8 +10,52 @@ permissions:
   contents: read
 
 jobs:
+  docs:
+    name: Check documentation
+    runs-on: ubuntu-latest
+    outputs:
+      run_build: ${{ steps.changes.outputs.run_build }}
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Detect Markdown-only changes
+        id: changes
+        shell: bash
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          run_build=true
+          case "$GITHUB_EVENT_NAME" in
+            pull_request) base=HEAD^1 ;;
+            push) base=$BEFORE ;;
+            *) base= ;;
+          esac
+          if [[ -n "$base" ]]; then
+            if git cat-file -e "$base^{commit}" 2>/dev/null; then
+              # Treat renames as a deletion and an addition so both paths count.
+              non_markdown=$(git diff --name-only --no-renames "$base" HEAD -- . ':(exclude,glob)**/*.md')
+              if [[ -z "$non_markdown" ]]; then
+                markdown=$(git diff --name-only --no-renames "$base" HEAD -- ':(glob)**/*.md')
+                if [[ -n "$markdown" ]]; then
+                  run_build=false
+                fi
+              fi
+            else
+              echo "::notice::Previous revision unavailable; running the full matrix."
+            fi
+          fi
+          echo "run_build=$run_build" >> "$GITHUB_OUTPUT"
+
+      - name: Check Markdown tables of contents
+        run: python3 scripts/doc_toc.py --check
+
   build:
     name: Test and package (${{ matrix.name || matrix.os }})
+    needs: docs
+    if: needs.docs.outputs.run_build == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -91,7 +135,6 @@ jobs:
           cargo fmt --all -- --check
           cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
           cargo clippy --locked --workspace --all-targets -- -D warnings
-          python3 scripts/doc_toc.py --check
           python3 -m unittest discover -s scripts
 
       - name: Build and test the Homebrew formula from this commit
