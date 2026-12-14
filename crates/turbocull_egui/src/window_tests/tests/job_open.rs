@@ -35,7 +35,6 @@ fn job_sessions_open_off_the_window_thread_and_a_failed_open_is_reported() {
     app.lock_directory = Some(root.join("locks"));
     app.folder = Some(scanned_session(&root, 3));
     app.folder_write_enabled = true;
-    app.page_load.wait = Duration::from_millis(50);
     app.refresh_photos(&context);
     assert_eq!(app.photo_page.len(), 3);
 
@@ -112,8 +111,11 @@ fn job_sessions_open_off_the_window_thread_and_a_failed_open_is_reported() {
 
     // Scan: a failed open ends the scan listing, so every photo is listed again.
     let gate = app.folder.as_ref().unwrap().stall_worker_open();
+    let setup_wait = app.page_load.wait;
+    app.page_load.wait = Duration::from_millis(50);
     let start = Instant::now();
     app.begin_scan(&context);
+    app.page_load.wait = setup_wait;
     assert!(
         start.elapsed() < QUICK,
         "the window waited for the scan's open"
@@ -132,7 +134,6 @@ fn job_sessions_open_off_the_window_thread_and_a_failed_open_is_reported() {
         "{error}"
     );
     drop(app.folder.as_ref().unwrap().stall_worker_open());
-    app.page_load.wait = Duration::from_secs(10);
     assert!(app.load_photo_page(PageRequest::First, PageTarget::First));
     assert_eq!(app.photo_page.len(), 3);
 

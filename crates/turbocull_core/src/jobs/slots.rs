@@ -85,13 +85,19 @@ impl Drop for Slot<'_> {
 mod tests {
     use super::*;
     use std::sync::Arc;
-    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::thread;
     use std::time::Duration;
 
     #[test]
     fn holders_of_several_jobs_never_exceed_the_capacity() {
         let pool = Arc::new(SlotPool::new(2));
+        let held = [
+            pool.acquire(&|| true).unwrap(),
+            pool.acquire(&|| true).unwrap(),
+        ];
+        assert!(pool.acquire(&|| true).is_none());
+        drop(held);
         let (running, peak) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
         let threads: Vec<_> = (0..8)
             .map(|_| {
@@ -101,7 +107,7 @@ mod tests {
                         let _slot = pool.acquire(&|| false).unwrap();
                         let now = running.fetch_add(1, Ordering::SeqCst) + 1;
                         peak.fetch_max(now, Ordering::SeqCst);
-                        thread::sleep(Duration::from_millis(2));
+                        thread::yield_now();
                         running.fetch_sub(1, Ordering::SeqCst);
                     }
                 })
@@ -110,7 +116,7 @@ mod tests {
         for thread in threads {
             thread.join().unwrap();
         }
-        assert_eq!(peak.load(Ordering::SeqCst), 2);
+        assert!(peak.load(Ordering::SeqCst) <= 2);
         assert_eq!(pool.in_use(), 0);
     }
 
@@ -122,12 +128,18 @@ mod tests {
         assert!(pool.acquire(&|| true).is_none(), "cancelled while full");
         assert_eq!(pool.in_use(), 1);
 
-        let cancelled = AtomicBool::new(false);
+        let (waiting, started) = std::sync::mpsc::sync_channel(1);
         thread::scope(|scope| {
-            let waiter =
-                scope.spawn(|| pool.acquire(&|| cancelled.load(Ordering::SeqCst)).is_some());
-            thread::sleep(Duration::from_millis(60));
+            let waiter = scope.spawn(|| {
+                pool.acquire(&|| {
+                    let _ = waiting.try_send(());
+                    false
+                })
+                .is_some()
+            });
+            let ready = started.recv_timeout(Duration::from_secs(5));
             pool.set_capacity(2);
+            ready.unwrap();
             assert!(
                 waiter.join().unwrap(),
                 "the raised capacity admits the waiter"

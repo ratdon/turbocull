@@ -103,6 +103,8 @@ impl ReadThrottle {
         BackgroundRead {
             throttle: self.clone(),
             grace: 0,
+            #[cfg(test)]
+            waiting: None,
         }
     }
 
@@ -151,6 +153,8 @@ impl Drop for ForegroundRead {
 pub struct BackgroundRead {
     throttle: ReadThrottle,
     grace: usize,
+    #[cfg(test)]
+    pub(super) waiting: Option<std::sync::mpsc::SyncSender<()>>,
 }
 
 impl BackgroundRead {
@@ -176,6 +180,10 @@ impl BackgroundRead {
                 break;
             }
             waited_for_reads += 1;
+            #[cfg(test)]
+            if let Some(waiting) = self.waiting.take() {
+                waiting.send(()).unwrap();
+            }
             state = gate
                 .finished
                 .wait_timeout(state, (MAX_READ_YIELD - waited).min(FOREGROUND_POLL))

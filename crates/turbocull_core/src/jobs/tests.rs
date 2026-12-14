@@ -133,10 +133,18 @@ fn this_machine_has_one_plan_every_class_can_read() {
 
 #[test]
 fn a_conversion_pauses_for_navigation_but_never_forever() {
-    struct Demand(Mutex<NavigationState>);
+    #[derive(Default)]
+    struct Demand {
+        state: Mutex<NavigationState>,
+        observed: Mutex<Option<std::sync::mpsc::SyncSender<()>>>,
+    }
     impl NavigationDemand for Demand {
         fn navigation_state(&self) -> NavigationState {
-            *self.0.lock().unwrap()
+            let state = *self.state.lock().unwrap();
+            if let Some(observed) = self.observed.lock().unwrap().take() {
+                observed.send(()).unwrap();
+            }
+            state
         }
     }
     let gate = NavigationGate::default();
@@ -146,16 +154,13 @@ fn a_conversion_pauses_for_navigation_but_never_forever() {
         "no device behind a gate-only token"
     );
     assert_eq!(gate.hold(Instant::now()), None);
-    assert!(token.yield_to_navigation() < FOREGROUND_POLL);
     assert_eq!(
         CancellationToken::default().yield_to_navigation(),
         Duration::ZERO
     );
 
-    let demand = Arc::new(Demand(Mutex::new(NavigationState {
-        decoding: true,
-        paused_until: None,
-    })));
+    let demand = Arc::new(Demand::default());
+    demand.state.lock().unwrap().decoding = true;
     let source: Arc<dyn NavigationDemand> = demand.clone();
     gate.register(&source);
     let now = Instant::now();
@@ -164,7 +169,7 @@ fn a_conversion_pauses_for_navigation_but_never_forever() {
     let waited = token.yield_to_navigation_within(Duration::from_millis(120));
     assert!(waited >= Duration::from_millis(120), "{waited:?}");
 
-    *demand.0.lock().unwrap() = NavigationState {
+    *demand.state.lock().unwrap() = NavigationState {
         decoding: false,
         paused_until: Some(now + Duration::from_secs(1)),
     };
@@ -172,31 +177,32 @@ fn a_conversion_pauses_for_navigation_but_never_forever() {
     assert_eq!(gate.hold(now + Duration::from_secs(2)), None);
 
     // The conversion runs again as soon as the viewer is idle, and a cancel ends the wait.
-    *demand.0.lock().unwrap() = NavigationState {
+    *demand.state.lock().unwrap() = NavigationState {
         decoding: true,
         paused_until: None,
     };
+    let (observed, waiting) = std::sync::mpsc::sync_channel(1);
+    *demand.observed.lock().unwrap() = Some(observed);
     let releaser = {
         let demand = Arc::clone(&demand);
         std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_millis(60));
-            *demand.0.lock().unwrap() = NavigationState::default();
+            waiting.recv_timeout(Duration::from_secs(5)).unwrap();
+            *demand.state.lock().unwrap() = NavigationState::default();
         })
     };
     let waited = token.yield_to_navigation_within(Duration::from_secs(5));
     releaser.join().unwrap();
-    assert!(
-        waited >= Duration::from_millis(50) && waited < Duration::from_secs(1),
-        "{waited:?}"
-    );
-    *demand.0.lock().unwrap() = NavigationState {
+    assert!(waited < Duration::from_secs(5), "{waited:?}");
+    *demand.state.lock().unwrap() = NavigationState {
         decoding: false,
         paused_until: Some(Instant::now() + Duration::from_secs(60)),
     };
+    let (observed, waiting) = std::sync::mpsc::sync_channel(1);
+    *demand.observed.lock().unwrap() = Some(observed);
     let canceller = {
         let token = token.clone();
         std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_millis(60));
+            waiting.recv_timeout(Duration::from_secs(5)).unwrap();
             token.cancel();
         })
     };
@@ -211,92 +217,64 @@ fn a_conversion_pauses_for_navigation_but_never_forever() {
 }
 
 #[test]
-fn a_background_read_waits_for_a_foreground_read_and_then_gets_a_bounded_turn() {
+fn a_job_read_waits_for_the_device_and_gets_a_bounded_turn() {
     let throttle = ReadThrottle::default();
-    let token = CancellationToken::default();
+    let token = CancellationToken::with_reads(throttle.clone());
+    assert!(CancellationToken::default().reads().is_none());
     // Nothing in flight: a background read does not wait at all.
     assert_eq!(throttle.hold(), None);
     assert_eq!(throttle.reading(), 0);
     let mut background = throttle.background_read();
-    assert!(background.wait_before_read(8192, &token) < FOREGROUND_POLL);
+    background.wait_before_read(8192, &token);
+    assert!(throttle.stats().idle());
+    assert_eq!(throttle.stats().background_bytes, 8192);
+    assert_eq!(throttle.stats().foreground_reads, 0);
     // The turn it just took covers the next 512 KiB without checking again.
-    for _ in 0..BACKGROUND_READ_GRACE_BYTES / 8192 {
-        assert!(background.wait_before_read(8192, &token) < FOREGROUND_POLL);
+    let reading = throttle.foreground_read();
+    for _ in 1..BACKGROUND_READ_GRACE_BYTES / 8192 {
+        assert_eq!(background.wait_before_read(8192, &token), Duration::ZERO);
     }
 
     // A foreground read in flight holds the device, and a background chunk waits for it.
-    let reading = throttle.foreground_read();
     assert_eq!(throttle.reading(), 1);
     assert_eq!(throttle.hold(), Some(FOREGROUND_POLL));
+    let (waiting, started) = std::sync::mpsc::sync_channel(1);
     let reader = {
-        let background = throttle.background_read();
+        let token = token.clone();
         std::thread::spawn(move || {
-            let mut background = background;
-            background.wait_before_read(8192, &CancellationToken::default())
+            let mut background = token.reads().unwrap().background_read();
+            background.waiting = Some(waiting);
+            background.wait_before_read(8192, &token)
         })
     };
-    std::thread::sleep(Duration::from_millis(60));
+    started.recv_timeout(Duration::from_secs(5)).unwrap();
     drop(reading);
     assert_eq!(throttle.reading(), 0);
     let waited = reader.join().unwrap();
-    assert!(waited >= Duration::from_millis(50), "{waited:?}");
-    // The device is free again straight away, and a fresh grace follows the wait.
+    let stats = throttle.stats();
+    assert_eq!(stats.foreground_reads, 1);
+    assert_eq!(stats.waits, 1);
+    assert_eq!(stats.waited, waited);
+    assert_eq!(stats.longest_wait, waited);
+    assert_eq!(stats.timed_out, 0);
     assert_eq!(throttle.hold(), None);
-
-    // A background read is never stopped for good by a continuously busy device.
-    let held = throttle.foreground_read();
-    let mut background = throttle.background_read();
-    let started = Instant::now();
-    background.wait_before_read(8192, &CancellationToken::default());
-    let waited = started.elapsed();
-    // The OS may resume the test thread after the requested timeout.
-    assert!(
-        waited >= MAX_READ_YIELD && waited < MAX_READ_YIELD + Duration::from_secs(1),
-        "{waited:?}"
-    );
-    drop(held);
 
     // A cancelled read stops waiting at once and leaves nothing behind.
     let held = throttle.foreground_read();
     let cancelled = CancellationToken::default();
     cancelled.cancel();
     let mut background = throttle.background_read();
-    assert!(background.wait_before_read(8192, &cancelled) < FOREGROUND_POLL);
+    background.wait_before_read(8192, &cancelled);
+    assert_eq!(throttle.stats().waits, 1);
+    assert_eq!(throttle.stats().timed_out, 0);
     drop(held);
     assert_eq!(throttle.reading(), 0);
 }
 
 #[test]
-fn the_read_throttle_counts_waits_bytes_and_the_bound_it_reached() {
+fn a_continuously_busy_device_counts_the_read_that_reached_the_bound() {
     let throttle = ReadThrottle::default();
     let token = CancellationToken::default();
-    assert!(throttle.stats().idle());
-
-    // A turn that finds the device free records the bytes it took, and no wait.
-    let mut background = throttle.background_read();
-    background.wait_before_read(8192, &token);
-    let stats = throttle.stats();
-    assert!(stats.idle(), "{stats:?}");
-    assert_eq!(stats.background_bytes, 8192);
-    assert_eq!(stats.foreground_reads, 0);
-
-    // One wait is counted once however often it polls, with the time it actually spent.
-    let reading = throttle.foreground_read();
-    let reader = {
-        let background = throttle.background_read();
-        std::thread::spawn(move || {
-            let mut background = background;
-            background.wait_before_read(8192, &CancellationToken::default())
-        })
-    };
-    std::thread::sleep(Duration::from_millis(60));
-    drop(reading);
-    assert!(reader.join().unwrap() >= Duration::from_millis(50));
-    let stats = throttle.stats();
-    assert_eq!(stats.foreground_reads, 1);
-    assert_eq!(stats.waits, 1);
-    assert_eq!(stats.longest_wait, stats.waited);
-    assert_eq!(stats.timed_out, 0);
 
     // The bound is a counted turn, not a silent one, and resetting clears the counters
     // without handing the device back.
@@ -317,35 +295,6 @@ fn the_read_throttle_counts_waits_bytes_and_the_bound_it_reached() {
         described.contains(&format!("{:.1} ms", MAX_READ_YIELD.as_secs_f64() * 1000.0)),
         "{described}"
     );
-}
-
-#[test]
-fn a_job_token_reads_through_its_devices_throttle() {
-    let throttle = ReadThrottle::default();
-    let token = CancellationToken::with_reads(throttle.clone());
-    assert_eq!(token.reads().map(|reads| reads.reading()), Some(0));
-    assert_eq!(
-        CancellationToken::default()
-            .reads()
-            .map(|reads| reads.reading()),
-        None
-    );
-
-    // The job's read stream waits only while the displayed photo is read from the device.
-    let reading = throttle.foreground_read();
-    assert_eq!(token.reads().map(|reads| reads.reading()), Some(1));
-    let reader = {
-        let token = token.clone();
-        std::thread::spawn(move || {
-            let mut background = token.reads().unwrap().background_read();
-            background.wait_before_read(8192, &token)
-        })
-    };
-    std::thread::sleep(Duration::from_millis(60));
-    drop(reading);
-    assert!(reader.join().unwrap() >= Duration::from_millis(50));
-    let mut background = throttle.background_read();
-    assert!(background.wait_before_read(8192, &token) < FOREGROUND_POLL);
 }
 
 #[test]

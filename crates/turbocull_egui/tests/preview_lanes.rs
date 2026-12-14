@@ -49,7 +49,7 @@ fn visible_lane_decodes_a_jpeg_larger_than_the_fixed_limit() {
     .unwrap();
     worker.request_visible(photos.pop().unwrap());
     let visible = next_viewer_result(&worker);
-    drop(worker);
+    stop_worker(worker);
     drop(session);
     fs::remove_dir_all(root).unwrap();
     assert_eq!(visible.kind, PreviewKind::Visible);
@@ -145,6 +145,18 @@ fn next_viewer_result(worker: &PreviewWorker) -> PreviewResult {
     }
 }
 
+fn stop_worker(mut worker: PreviewWorker) {
+    worker.stop();
+    let start = Instant::now();
+    while !worker.is_stopped() {
+        assert!(
+            start.elapsed() < Duration::from_secs(10),
+            "lanes did not stop"
+        );
+        std::thread::sleep(Duration::from_millis(2));
+    }
+}
+
 #[test]
 fn viewer_neighbour_queues_route_heif_only_to_full_detail() {
     let root = scratch();
@@ -178,7 +190,7 @@ fn viewer_neighbour_queues_route_heif_only_to_full_detail() {
             }
         }
     });
-    drop(worker);
+    stop_worker(worker);
     drop(session);
     fs::remove_dir_all(root).unwrap();
 
@@ -214,11 +226,28 @@ fn pinned_neighbours_yield_to_visible_work_and_replace_obsolete_requests() {
         eframe::egui::Context::default(),
     )
     .unwrap();
-    worker.pause_background(Instant::now() + Duration::from_millis(300));
+    worker.pause_background(Instant::now() + Duration::from_secs(60));
     let obsolete = worker
         .request_pinned_nearby(photos[1].clone(), 1024)
         .unwrap();
+    assert_eq!(worker.sample_pinned_activity().1, 1);
     worker.cancel_pinned_nearby(obsolete);
+    assert_eq!(worker.sample_pinned_activity().1, 0);
+    let replacement = worker.request_pinned_nearby(photos[2].clone(), 4).unwrap();
+    assert_ne!(replacement, obsolete);
+    worker.request_visible_pinned(photos[0].clone());
+    let visible = next_viewer_result(&worker);
+    assert_eq!(visible.kind, PreviewKind::Visible);
+    assert!(visible.image.is_ok());
+    assert_eq!(worker.sample_pinned_activity().1, 1);
+    stop_worker(worker);
+
+    // Exercise delivery without racing the expiry of the queue-test pause.
+    let mut worker = PreviewWorker::spawn(
+        session.preview_reader().unwrap(),
+        eframe::egui::Context::default(),
+    )
+    .unwrap();
     let current = worker.request_pinned_nearby(photos[2].clone(), 4).unwrap();
     let queued = if worker.pinned_worker_count() > 1 {
         Some(
@@ -234,10 +263,6 @@ fn pinned_neighbours_yield_to_visible_work_and_replace_obsolete_requests() {
         );
         None
     };
-    worker.request_visible_pinned(photos[0].clone());
-    let visible = next_viewer_result(&worker);
-    assert_eq!(visible.kind, PreviewKind::Visible);
-    assert!(visible.image.is_ok());
     let first = next_viewer_result(&worker);
     let (refused, accepted) = match queued {
         Some(generation) => {
@@ -261,7 +286,6 @@ fn pinned_neighbours_yield_to_visible_work_and_replace_obsolete_requests() {
     };
     assert_eq!(refused.kind, PreviewKind::PinnedNearby);
     assert_eq!(refused.generation, current);
-    assert_ne!(refused.generation, obsolete);
     assert_eq!(refused.photo.relative_path, "c.ARW");
     assert!(refused.image.unwrap_err().contains("memory limit"));
     assert_eq!(accepted.kind, PreviewKind::PinnedNearby);
@@ -274,16 +298,7 @@ fn pinned_neighbours_yield_to_visible_work_and_replace_obsolete_requests() {
     let thumbnail = next_result(&worker);
     assert_eq!(thumbnail.kind, PreviewKind::Thumbnail);
     assert_eq!(thumbnail.image.unwrap().width, 4);
-    worker.stop();
-    let start = Instant::now();
-    while !worker.is_stopped() {
-        assert!(
-            start.elapsed() < Duration::from_secs(10),
-            "lanes did not stop"
-        );
-        std::thread::sleep(Duration::from_millis(2));
-    }
-    drop(worker);
+    stop_worker(worker);
     drop(session);
     fs::remove_dir_all(root).unwrap();
 }
@@ -316,28 +331,23 @@ fn background_neighbours_wait_for_the_visible_photo_and_a_rapid_navigation_pause
 
     let started = Instant::now();
     worker.pause_background(started + quiet);
+    // Extend the pause before queueing anything, even on a slow runner.
+    let resume = started + quiet + Duration::from_millis(200);
+    worker.pause_background(resume);
+    worker.pause_background(started);
+    assert_eq!(worker.background_paused_until(), Some(resume));
     worker.request_visible(photos[0].clone());
     worker.request_nearby(&photos[1..]);
-    let visible = next_result(&worker);
+    let visible = next_viewer_result(&worker);
     assert_eq!(visible.kind, PreviewKind::Visible);
     assert!(visible.image.is_ok());
-    // Rapid navigation extends the pause; an earlier deadline never shortens it.
-    std::thread::sleep(Duration::from_millis(200));
-    let renavigated = Instant::now();
-    worker.pause_background(renavigated + quiet);
-    worker.pause_background(renavigated);
     worker.cancel_visible();
-    let first = next_result(&worker);
+    let first = next_viewer_result(&worker);
     assert_eq!(first.kind, PreviewKind::Nearby);
     assert_eq!(first.photo.relative_path, "b.ARW");
     assert!(first.image.is_ok());
-    assert!(
-        renavigated.elapsed() >= quiet,
-        "{:?}",
-        renavigated.elapsed()
-    );
-    assert!(started.elapsed() >= quiet + Duration::from_millis(200));
-    let second = next_result(&worker);
+    assert!(Instant::now() >= resume);
+    let second = next_viewer_result(&worker);
     assert_eq!(
         (second.kind, second.photo.relative_path.as_str()),
         (PreviewKind::Nearby, "c.ARW")
@@ -346,23 +356,17 @@ fn background_neighbours_wait_for_the_visible_photo_and_a_rapid_navigation_pause
     // Without a pause, neighbours follow the visible photo at once.
     worker.request_visible(photos[1].clone());
     worker.request_nearby(&photos[2..]);
-    let unpaused = Instant::now();
-    assert_eq!(next_result(&worker).kind, PreviewKind::Visible);
-    assert_eq!(next_result(&worker).kind, PreviewKind::Nearby);
-    assert!(unpaused.elapsed() < quiet, "{:?}", unpaused.elapsed());
+    assert!(
+        worker
+            .background_paused_until()
+            .is_none_or(|until| until <= Instant::now())
+    );
+    assert_eq!(next_viewer_result(&worker).kind, PreviewKind::Visible);
+    assert_eq!(next_viewer_result(&worker).kind, PreviewKind::Nearby);
 
     // A replaced neighbour list drops queued work; stop releases both lanes.
     worker.request_nearby(&[]);
-    worker.stop();
-    let start = Instant::now();
-    while !worker.is_stopped() {
-        assert!(
-            start.elapsed() < Duration::from_secs(10),
-            "lanes did not stop"
-        );
-        std::thread::sleep(Duration::from_millis(2));
-    }
-    drop(worker);
+    stop_worker(worker);
     drop(session);
     let reopened = FolderSession::open_in(&folder, &root.join("locks")).unwrap();
     drop(reopened);
@@ -406,39 +410,25 @@ fn a_conversion_waits_while_the_lanes_load_the_visible_photo_and_neighbours_but_
     assert_eq!(gate.hold(Instant::now()), None, "thumbnails hold nothing");
 
     // Queued neighbours behind a rapid-navigation pause hold a job until both are done.
-    let paused = Instant::now() + Duration::from_millis(300);
+    let start = Instant::now();
+    let paused = start + Duration::from_millis(300);
     worker.pause_background(paused);
     worker.request_visible(photos[0].clone());
     worker.request_nearby(&photos[1..]);
-    assert!(gate.hold(Instant::now()).is_some());
-    let waiter = std::thread::spawn(move || job.yield_to_navigation());
+    assert!(gate.hold(start).is_some());
+    job.yield_to_navigation_within(Duration::from_secs(10));
+    assert!(Instant::now() >= paused);
+    assert_eq!(gate.hold(Instant::now()), None, "gate stayed busy");
     assert_eq!(next_viewer_result(&worker).kind, PreviewKind::Visible);
     assert_eq!(next_viewer_result(&worker).kind, PreviewKind::Nearby);
-    let waited = waiter.join().unwrap();
-    assert!(
-        waited >= Duration::from_millis(250) && waited < Duration::from_secs(2),
-        "{waited:?}"
-    );
-    let start = Instant::now();
-    while gate.hold(Instant::now()).is_some() {
-        assert!(start.elapsed() < Duration::from_secs(5), "gate stayed busy");
-        std::thread::sleep(Duration::from_millis(2));
-    }
 
     // A stopped worker no longer holds a conversion, even with work queued.
-    worker.request_nearby(&photos[..1]);
     worker.pause_background(Instant::now() + Duration::from_secs(60));
+    worker.request_nearby(&photos[..1]);
+    assert!(gate.hold(Instant::now()).is_some());
     worker.stop();
     assert_eq!(gate.hold(Instant::now()), None);
-    let start = Instant::now();
-    while !worker.is_stopped() {
-        assert!(
-            start.elapsed() < Duration::from_secs(10),
-            "lanes did not stop"
-        );
-        std::thread::sleep(Duration::from_millis(2));
-    }
-    drop(worker);
+    stop_worker(worker);
     drop(session);
     fs::remove_dir_all(root).unwrap();
 }

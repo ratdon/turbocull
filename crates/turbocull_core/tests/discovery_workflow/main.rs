@@ -2,6 +2,7 @@ use std::fs::{self, File};
 use std::io::Read;
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use turbocull_core::db::{EditOutcome, LocalDatabase, ObservationOutcome, PhotoDecision};
@@ -176,13 +177,15 @@ struct ScratchDirectory(PathBuf);
 
 impl ScratchDirectory {
     fn new() -> Self {
+        static NEXT_DIRECTORY: AtomicU64 = AtomicU64::new(0);
         let path = std::env::temp_dir().join(format!(
-            "turbocull-discovery-{}-{}",
+            "turbocull-discovery-{}-{}-{}",
             std::process::id(),
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .unwrap()
-                .as_nanos()
+                .as_nanos(),
+            NEXT_DIRECTORY.fetch_add(1, Ordering::Relaxed),
         ));
         fs::create_dir(&path).unwrap();
         Self(path)

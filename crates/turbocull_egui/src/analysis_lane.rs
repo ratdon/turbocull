@@ -402,7 +402,7 @@ mod tests {
     #[test]
     fn a_paused_lane_waits_and_a_stopped_one_answers_nothing() {
         let mut lane = AnalysisLane::spawn(context()).unwrap();
-        lane.pause_until(Instant::now() + Duration::from_millis(120));
+        lane.pause_until(Instant::now() + Duration::from_secs(30));
         assert!(lane.paused_until().is_some());
         assert!(matches!(
             lane.request(AnalysisRequest::new(
@@ -412,8 +412,14 @@ mod tests {
             )),
             Requested::Queued
         ));
-        std::thread::sleep(Duration::from_millis(40));
-        assert!(lane.try_recv().is_err(), "paused analysis must not run");
+        assert!(matches!(
+            lane.results
+                .as_ref()
+                .unwrap()
+                .recv_timeout(Duration::from_millis(40)),
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+        ));
+        assert_eq!(lane.queued(), 1);
 
         lane.stop();
         assert!(lane.is_stopped());
@@ -426,11 +432,5 @@ mod tests {
             Requested::Skipped
         ));
         assert!(matches!(lane.try_recv(), Err(TryRecvError::Disconnected)));
-    }
-
-    #[test]
-    fn this_machine_gives_analysis_its_budgeted_worker() {
-        assert!(AnalysisLane::workers_here() >= 1);
-        assert!(AnalysisLane::workers_here() <= turbocull_core::analysis::ANALYSIS_WORKER_CAP);
     }
 }

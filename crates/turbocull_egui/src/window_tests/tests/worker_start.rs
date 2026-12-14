@@ -58,12 +58,23 @@ fn the_worker_opens_its_connection_off_the_window_thread_and_a_failed_open_is_re
     assert!(app.image_error.is_none(), "{:?}", app.image_error);
     assert_eq!(listed_first(&app), "P128.ARW");
 
-    // The next open fails: the grid shows the reason once, and no frame sends again.
-    app.folder.as_ref().unwrap().stall_worker_open().fail();
+    // Draw only the grid so a folder-bar status refresh cannot take the one-shot failure.
+    let draw_grid = |app: &mut DesktopApp| {
+        let mut output = context.run_ui(Default::default(), |ui| {
+            app.photo_grid(ui);
+        });
+        output.textures_delta.clear();
+    };
+    let gate = app.folder.as_ref().unwrap().stall_worker_open();
     app.grid.invalidate();
+    draw_grid(&mut app);
+    assert!(app.grid_busy(), "the grid did not request a listing");
+    gate.fail();
+
+    // The grid shows the reason once, and no frame sends again.
     let start = Instant::now();
     while app.grid.error().is_none() {
-        frame_with(&mut app, &context, Vec::new());
+        draw_grid(&mut app);
         assert!(
             start.elapsed() < Duration::from_secs(10),
             "no listing error"
@@ -76,8 +87,9 @@ fn the_worker_opens_its_connection_off_the_window_thread_and_a_failed_open_is_re
         "{error}"
     );
     for _ in 0..3 {
-        frame_with(&mut app, &context, Vec::new());
+        draw_grid(&mut app);
         assert!(!app.grid_busy(), "the grid sent again");
+        assert_eq!(app.grid.error(), Some(error.as_str()));
     }
     assert!(app.drive_not_responding(later()).is_none());
     assert_eq!(listed_first(&app), "P128.ARW", "the shown page stays");

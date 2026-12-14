@@ -65,8 +65,8 @@ class PackagingTests(unittest.TestCase):
                 notices.read_manifest(self.manifest([dict(item, license=license_name)]))
         with self.assertRaises(ValueError):
             notices.read_manifest(self.manifest([dict(item, notices=[str(self.file("photo.jpg"))])]))
-        with self.assertRaises(ValueError):
-            notices.read_manifest(self.manifest([dict(item, path=str(self.file('bad"name.so')))]))
+        with self.assertRaisesRegex(ValueError, "Unsafe library filename"):
+            notices.read_manifest(self.manifest([dict(item, path=str(self.file("bad name.so")))]))
 
     def test_native_notices_name_libraries_and_keep_distinct_texts(self):
         library, item = self.record("libheif.1.23.5.dylib")
@@ -181,6 +181,7 @@ class PackagingTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Unresolved"):
                 pack.dependency_graph(executable, {library: item}, "macos")
 
+    @unittest.skipUnless(os.name == "posix", "Requires Unix symlinks and paths")
     def test_linux_relocation_covers_binary_libraries_and_plugins(self):
         executable = self.file("app")
         library, item = self.record()
@@ -509,6 +510,7 @@ class PackagingTests(unittest.TestCase):
                                         capture_output=True, text=True)
                 self.assertEqual(result.returncode, expected, result.stderr)
 
+    @unittest.skipUnless(os.name == "posix", "Requires fcntl package locking")
     def test_default_kit_is_reused_and_build_options_invalidate_it(self):
         for system, platform_name in (("macos", "darwin"), ("linux", "linux")):
             with self.subTest(system=system):
@@ -616,6 +618,7 @@ class PackagingTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Source SHA-256 mismatch"):
                 pack.package_with_manifest(manifest, "linux", None, self.root)
 
+    @unittest.skipUnless(os.name == "posix", "Requires fcntl package locking")
     @unittest.skipUnless(shutil.which("cargo") and shutil.which("rustc"), "Requires Rust")
     def test_version_bump_syncs_lockfile_before_release_build(self):
         manifest_text = ('[package]\nname = "turbocull_egui"\nversion = "{}"\nedition = "2024"\n'

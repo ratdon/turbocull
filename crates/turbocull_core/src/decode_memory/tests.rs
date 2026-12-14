@@ -51,25 +51,29 @@ fn a_decode_at_its_share_is_shared_and_one_byte_more_is_exclusive() {
 fn an_exclusive_decode_waits_for_shared_ones_and_holds_new_ones_back() {
     let gate = Arc::new(DecodeGate::new());
     let shared = gate.admit(1, Some(u64::MAX), 0, &|| false).unwrap();
-    let admitted = Arc::new(AtomicBool::new(false));
+    let (waiting, started) = std::sync::mpsc::sync_channel(1);
     let exclusive = thread::spawn({
-        let (gate, admitted) = (Arc::clone(&gate), Arc::clone(&admitted));
+        let gate = Arc::clone(&gate);
         move || {
-            let admission = gate.admit(u64::MAX, Some(10), 0, &|| false).unwrap();
+            let admission = gate
+                .admit(u64::MAX, Some(10), 0, &|| {
+                    let _ = waiting.try_send(());
+                    false
+                })
+                .unwrap();
             assert!(admission.is_exclusive());
-            admitted.store(true, Ordering::SeqCst);
         }
     });
-    thread::sleep(Duration::from_millis(150));
+    started.recv_timeout(Duration::from_secs(5)).unwrap();
+    assert_eq!(gate.lock().exclusive_waiting, 1);
+    // Only cancel on the second poll: immediate admission would bypass the waiting exclusive.
+    let polled = std::cell::Cell::new(false);
     assert!(
-        !admitted.load(Ordering::SeqCst),
-        "a shared decode still runs"
+        gate.admit(1, Some(u64::MAX), 0, &|| polled.replace(true))
+            .is_none()
     );
-    // A new shared decode now waits behind the exclusive one: cancelling it shows it waited.
-    assert!(gate.admit(1, Some(u64::MAX), 0, &|| true).is_none());
     drop(shared);
     exclusive.join().unwrap();
-    assert!(admitted.load(Ordering::SeqCst));
     assert!(gate.admit(1, Some(u64::MAX), 0, &|| false).is_some());
 }
 

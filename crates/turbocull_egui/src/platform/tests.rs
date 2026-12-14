@@ -1,5 +1,4 @@
 use super::*;
-use std::time::Duration;
 
 struct TestDirectory(PathBuf);
 
@@ -71,8 +70,6 @@ fn the_failure_log_appends_lines_and_starts_fresh_at_its_cap() {
 
 #[test]
 fn a_background_read_waits_for_a_foreground_read_on_the_same_folder_device() {
-    use turbocull_core::jobs::FOREGROUND_POLL;
-
     let directory = TestDirectory::new();
     fs::write(directory.0.join("photo.arw"), vec![7u8; 64 * 1024]).unwrap();
     let lock = std::sync::Arc::new(
@@ -96,44 +93,39 @@ fn a_background_read_waits_for_a_foreground_read_on_the_same_folder_device() {
 
     // Nothing in flight: a background read goes straight through.
     let mut background = open(&lock, &locator, ReadClass::Background);
-    let started = std::time::Instant::now();
     assert!(
         background
             .read_chunk(&mut [0; 8192], &CancellationToken::default())
             .unwrap()
             > 0
     );
-    assert!(started.elapsed() < FOREGROUND_POLL);
+    assert!(lock.reads().stats().idle());
+    assert_eq!(lock.reads().stats().background_bytes, 8192);
 
     // A foreground read in flight holds the device: the next background read waits for it.
     let reading = lock.reads().foreground_read();
-    let (thread_lock, thread_locator) = (std::sync::Arc::clone(&lock), locator.clone());
-    let reader = std::thread::spawn(move || {
-        let mut background = open(&thread_lock, &thread_locator, ReadClass::Background);
-        let started = std::time::Instant::now();
-        let count = background
-            .read_chunk(&mut [0; 8192], &CancellationToken::default())
-            .unwrap();
-        (count, started.elapsed())
-    });
-    std::thread::sleep(Duration::from_millis(60));
+    let mut blocked = open(&lock, &locator, ReadClass::Background);
+    let count = blocked
+        .read_chunk(&mut [0; 8192], &CancellationToken::default())
+        .unwrap();
     drop(reading);
-    let (count, waited) = reader.join().unwrap();
     assert!(count > 0);
-    assert!(waited >= Duration::from_millis(50), "{waited:?}");
+    assert_eq!(lock.reads().stats().waits, 1);
+    assert_eq!(lock.reads().stats().timed_out, 1);
 
     // The visible photo's own read is not throttled by a background one, and the folder's
     // read count is back to nothing once every read has finished.
     let background = lock.reads().background_read();
     let mut foreground = open(&lock, &locator, ReadClass::Foreground);
-    let started = std::time::Instant::now();
+    lock.reads().reset_stats();
     assert!(
         foreground
             .read_chunk(&mut [0; 8192], &CancellationToken::default())
             .unwrap()
             > 0
     );
-    assert!(started.elapsed() < FOREGROUND_POLL);
+    assert_eq!(lock.reads().stats().foreground_reads, 1);
+    assert!(lock.reads().stats().idle());
     assert_eq!(lock.reads().reading(), 0);
     drop(background);
 }
