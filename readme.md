@@ -31,7 +31,7 @@
 **⚡ Cull thousands of photos in minutes, not hours. ⚡**
 
 [![CI](https://github.com/ratdon/TurboCull/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ratdon/TurboCull/actions/workflows/ci.yml)
-[![Latest release](https://img.shields.io/github/v/release/ratdon/TurboCull?include_prereleases&label=release)](https://github.com/ratdon/TurboCull/releases)
+[![Latest release](https://img.shields.io/github/v/release/ratdon/turbocull?include_prereleases&label=release)](https://github.com/ratdon/turbocull/releases)
 [![Licence](https://img.shields.io/badge/licence-Unlicense%20%7C%20MIT%20%7C%20Apache--2.0-blue)](#licence)
 [![Made with Rust](https://img.shields.io/badge/made%20with-Rust-b7410e?logo=rust&logoColor=white)](https://www.rust-lang.org/)
 ![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-6c757d)
