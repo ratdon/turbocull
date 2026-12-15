@@ -1,4 +1,4 @@
-# TurboCull
+# TurboCull — Free, Open-Source Photo Culling Software
 
 <!-- TOC:BEGIN -->
 <details>
@@ -14,6 +14,7 @@
   - [From source (all platforms)](#from-source-all-platforms)
   - [What's in the box](#whats-in-the-box)
 - [Getting started](#getting-started)
+- [FAQ](#faq)
 - [Common settings](#common-settings)
 - [Performance](#performance)
 - [Status](#status)
@@ -29,7 +30,7 @@
 
 <div align="center">
 
-**⚡ Cull thousands of photos in minutes, not hours. ⚡**
+**Find the keepers in your next burst.**
 
 [![CI](https://github.com/ratdon/TurboCull/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ratdon/TurboCull/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/ratdon/turbocull?label=release)](https://github.com/ratdon/turbocull/releases/latest)
@@ -37,15 +38,17 @@
 [![Made with Rust](https://img.shields.io/badge/made%20with-Rust-b7410e?logo=rust&logoColor=white)](https://www.rust-lang.org/)
 ![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-6c757d)
 
-*A fast, careful, keyboard-friendly desktop culler for camera RAW, JPEG and HEIF photos.*
+[Download](https://github.com/ratdon/turbocull/releases/latest) · [Getting started](#getting-started) · [Supported photos](#supported-photos) · [FAQ](#faq) · [Documentation](#documentation)
 
 </div>
 
 ---
 
-Just got back with a card full of bursts? TurboCull turns the pile into a rated, flagged keep list — fast. Instead of developing RAW sensor data, it shows the embedded JPEG previews your camera already made, so flipping through RAWs feels like flipping through JPEGs. Star ratings and **Keep** flags are committed to a per-folder database before TurboCull reports them saved, and they can travel with your photos.
+TurboCull helps you sort RAW, JPEG and HEIF photos on Windows, macOS and Linux. Open a folder, group shots by burst, check focus and mark your keepers with keyboard shortcuts. You can do it all offline, without a subscription or a catalogue import.
 
-Written in Rust with an [egui](https://github.com/emilk/egui) interface for Windows, macOS and Linux desktop. The core is headless so that mobile adapters are possible later; mobile apps are not part of desktop v1.
+For fast RAW browsing, TurboCull shows the JPEG previews your camera embedded in each file instead of developing the sensor data. It saves star ratings and **Keep** flags locally before reporting success. You can also export those decisions to XMP sidecars.
+
+TurboCull is written in Rust with an [egui](https://github.com/emilk/egui) desktop interface and a headless core. Mobile apps are not part of desktop v1.
 
 ## Highlights
 
@@ -72,8 +75,6 @@ Extensions are case-insensitive:
 TurboCull uses an embedded thumbnail or preview sized for the current view when available. Standalone JPEG and HEIF images are decoded from the image itself, so they can be slower to load than RAW previews, depending on their dimensions and detail. RAWs without a usable preview and HEIFs without a compatible decoder can still be listed and rated. PNG, TIFF and other formats not listed above are not supported as photos.
 
 ## Downloads
-
-These links follow the [latest release](https://github.com/ratdon/turbocull/releases/latest), excluding drafts and releases marked as prereleases. For `v0.1.0-alpha.4`, use the [versioned files under Assets](https://github.com/ratdon/turbocull/releases/tag/v0.1.0-alpha.4) until the first release with fixed filenames is published.
 
 | Platform | Download | Checksum |
 | :--- | :--- | :--- |
@@ -152,6 +153,28 @@ Three steps to your first cull:
 > A complete scan of the writable destination folder can merge decisions from recognised copies for verified matching photos. Review the report before choosing **Delete renamed databases**, if offered. **Cancel** keeps the copies without undoing the merge. See the [usage notes](docs/contribute.md#for-users) for conflicts and missing photos.
 
 See the [usage notes](docs/contribute.md#for-users) for saved data and troubleshooting.
+
+## FAQ
+
+**Is TurboCull free, and can I use it offline?**
+
+Yes. TurboCull is [open source](#licence). Once installed, you can review local photos without an internet connection or a cloud upload.
+
+**How do I pick the sharpest photo in a burst?**
+
+Group the burst, zoom in on a detail such as an eye and pin the framing in fullscreen. Step through the shots with focus peaking enabled. You choose the keeper manually. For RAW files, peaking shows edges in the embedded preview, not the sensor data.
+
+**Can I view Sony ARW, Canon CR3, Nikon NEF and HEIC files?**
+
+ARW, CR3 and NEF files need a usable embedded JPEG. HEIC needs a compatible decoder. See [supported photos](#supported-photos) for the full list and [testing status](#status) for real-camera coverage.
+
+**Can I cull before importing into Lightroom?**
+
+Yes. Open the folder directly in TurboCull. You can export ratings and **Keep** flags to XMP sidecars, but Lightroom compatibility has not been verified. Test with copies before relying on the transfer.
+
+**Does rating a photo change or delete the original?**
+
+No. Ratings and **Keep** flags are stored separately. TurboCull has no delete command. Explicit actions such as moving, renaming or rotating a JPEG can change files or their locations. See [safety principles](#safety-principles).
 
 ## Common settings
 

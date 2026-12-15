@@ -47,6 +47,8 @@ The draft starts with a **Downloads** section linking to each platform's package
 
 If drafting fails, inspect **Releases** for a partial draft. Remove only the incomplete draft, keeping the tag, then choose **Re-run failed jobs** on the original CI run while its artifacts are available. A retry can reuse the tag only at that run's SHA. Never move an existing tag to a different build.
 
+New tags use a non-forced Git push. If an older run failed with `Reference update failed (HTTP 422)` while creating a tag through the REST API, rerunning it uses the same workflow revision. To recover that exact build, first verify the tag is absent, the packages passed verification and the tested SHA is still the tip of `main`. Run `git push origin <tested-sha>:refs/tags/v<version>` with the run's full SHA and workspace version, then re-run the failed job.
+
 If CI succeeded but the draft is missing, select **Actions > Release > Run workflow** on `main`. Enter the numeric run ID from the original CI run URL (`actions/runs/<id>`). Recovery requires a successful `main` push to the CI workflow, unexpired artifacts and an existing tag matching that run's commit. It does not rebuild, create a tag or replace an existing release.
 
 ## Runtime dependencies and notices in CI

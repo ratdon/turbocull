@@ -20,6 +20,9 @@ Thumbs.db
 /tests/fixtures/private/
 /fixtures/private/
 
+# Local SEO checklist.
+/docs/seo.md
+
 # Generated portable app databases and their SQLite auxiliary/staging files.
 **/.turbocull.db*
 *.db
