@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TurboCull — Free, open-source photo culling for RAW, JPEG and HEIF</title>
+  <meta name="description" content="Sort bursts, check focus and rate RAW, JPEG and HEIF photos offline. TurboCull is free, open-source photo culling software for Windows, macOS and Linux.">
+  <link rel="canonical" href="https://ratdon.github.io/turbocull/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://ratdon.github.io/turbocull/">
+  <meta property="og:title" content="TurboCull — Free, open-source photo culling">
+  <meta property="og:description" content="Find the keepers in a burst. Review RAW, JPEG and HEIF photos offline on Windows, macOS and Linux.">
+  <meta property="og:image" content="https://ratdon.github.io/turbocull/social-preview.png">
+  <meta property="og:image:alt" content="TurboCull — Fast photo culling for RAW, JPEG and HEIF">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="style.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "TurboCull",
+    "url": "https://ratdon.github.io/turbocull/",
+    "applicationCategory": "MultimediaApplication",
+    "operatingSystem": ["Windows", "macOS", "Linux"],
+    "downloadUrl": "https://github.com/ratdon/turbocull/releases/latest",
+    "offers": {"@type": "Offer", "price": 0, "priceCurrency": "USD"}
+  }
+  </script>
+</head>
+<body>
+  <header>
+    <a class="brand" href="./"><span aria-hidden="true"></span>TurboCull</a>
+    <nav aria-label="Main">
+      <a href="#workflow">Workflow</a>
+      <a href="#formats">Formats</a>
+      <a href="#faq">FAQ</a>
+      <a href="https://github.com/ratdon/turbocull">GitHub ↗</a>
+    </nav>
+  </header>
+  <main>
+    <section class="hero">
+      <div>
+        <p class="label">Free &amp; open-source photo culling</p>
+        <h1>Find the <em>keepers.</em></h1>
+        <p>Step through a burst, check focus and mark your best shots. Review RAW, JPEG and HEIF photos offline, without importing a catalogue.</p>
+        <div class="actions">
+          <a class="button" href="#download">Download alpha ↓</a>
+          <a href="#workflow">How it works</a>
+        </div>
+        <small>Windows · macOS · Linux &nbsp; / &nbsp; Unsigned builds</small>
+      </div>
+      <figure>
+        <img src="burst.svg" width="720" height="540" alt="Illustration of a bird over a mountain lake, with the third frame of a five-shot burst marked Keep">
+      </figure>
+    </section>
+    <section id="workflow">
+      <p class="label">Workflow</p>
+      <h2>From a full folder to a shortlist</h2>
+      <div class="columns">
+        <article>
+          <h3><b>01</b> Group the burst</h3>
+          <p>Open a folder of photo copies and group nearby shots by capture time. TurboCull scans that folder only, not its subfolders.</p>
+        </article>
+        <article>
+          <h3><b>02</b> Check the detail</h3>
+          <p>Zoom in on an eye and pin the framing in fullscreen. Step between frames with focus peaking and a luma histogram to help you compare.</p>
+        </article>
+        <article>
+          <h3><b>03</b> Mark your picks</h3>
+          <p>Give photos up to five stars, mark Keep and filter the grid. Decisions are saved locally. Export them to XMP sidecars when you’re ready.</p>
+        </article>
+      </div>
+    </section>
+    <section id="formats" class="split">
+      <div>
+        <p class="label">Formats</p>
+        <h2>What you’ll see</h2>
+        <a href="https://github.com/ratdon/turbocull#supported-photos">Full extension list ↗</a>
+      </div>
+      <div>
+        <h3>Camera RAW</h3>
+        <p>For files like ARW, CR3 and NEF, TurboCull uses the embedded JPEG for viewing and focus checks. It doesn’t develop sensor data. Real-camera RAW testing is limited to the Sony ILCE-1.</p>
+        <h3>JPEG &amp; HEIF</h3>
+        <p>TurboCull decodes the image itself. HEIF, including HEIC, needs a compatible decoder. You can still list and rate files when a RAW preview or HEIF decoder is missing.</p>
+      </div>
+    </section>
+    <section id="download">
+      <p class="label">Desktop alpha</p>
+      <h2>Get TurboCull</h2>
+      <p>Builds are unsigned and not notarized. Check the matching SHA-256 checksum before running a package. Start with copies of your photos.</p>
+      <div class="columns">
+        <article>
+          <h3>Windows x64</h3>
+          <p>Native libraries may require the x64 Visual C++ Redistributable.</p>
+          <strong>Installer (.exe) or portable ZIP</strong>
+        </article>
+        <article>
+          <h3>macOS · Apple Silicon</h3>
+          <p>Extract the archive and launch from Terminal. No DMG is provided.</p>
+          <strong>aarch64-apple-darwin.tar.gz</strong>
+        </article>
+        <article>
+          <h3>Linux x64</h3>
+          <p>Requires a compatible runtime and graphics stack. Run the extracted launcher.</p>
+          <strong>x86_64-unknown-linux-gnu.tar.gz</strong>
+        </article>
+      </div>
+      <div class="actions">
+        <a class="button" href="https://github.com/ratdon/turbocull/releases/latest">Downloads &amp; checksums ↗</a>
+        <a href="https://github.com/ratdon/turbocull#installation">Installation guide ↗</a>
+      </div>
+    </section>
+    <section id="faq" class="split">
+      <h2>Questions</h2>
+      <div>
+        <details>
+          <summary>Can I work offline?</summary>
+          <p>Yes. Once installed, you can review local folders without an account, subscription or cloud upload.</p>
+        </details>
+        <details>
+          <summary>Does rating change my originals?</summary>
+          <p>No. Ratings and Keep flags are stored separately. TurboCull has no photo delete command. Explicit moves, renames and JPEG rotations can change files or their locations.</p>
+        </details>
+        <details>
+          <summary>Will Lightroom read my picks?</summary>
+          <p>TurboCull can import and export XMP sidecars, but Lightroom compatibility hasn’t been verified. Test the transfer with copies first.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <strong>TurboCull</strong>
+    <a href="https://github.com/ratdon/turbocull#getting-started">Getting started ↗</a>
+    <a href="https://github.com/ratdon/turbocull/issues">Report an issue ↗</a>
+  </footer>
+</body>
+</html>
