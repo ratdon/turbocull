@@ -1022,7 +1022,7 @@ Purge XMP is a required operation.
 
 **Folder browser (navigation tree)**
 
-- **UI-07** An Explorer-style tree with boxed `+`/`-` expanders. There is no Locations dropdown.
+- **UI-07** An Explorer-style tree with boxed `+`/`-` expanders. Show `+` only after a background check confirms a visible subfolder, without requiring the user to open the folder. There is no Locations dropdown.
 - **UI-08** **Roots, in order**:
     1. OS library folders, detected from the OS (never hardcoded paths): Home/profile, Desktop, Documents, Downloads, Pictures, Videos, Music. Windows uses known folders (`SHGetKnownFolderPath`), which follows folder redirection. Linux uses XDG user-dirs. macOS uses the standard home folders.
     2. Drives/volumes. Windows: drives with media, labelled like "Volume (C:)". macOS: `/Volumes`. Linux: `/run/media/$USER`, `/media`, `/mnt` and `/`.

@@ -6,6 +6,7 @@
 
 - [Highlights](#highlights)
 - [Supported photos](#supported-photos)
+- [Downloads](#downloads)
 - [Installation](#installation)
   - [Windows x64](#windows-x64)
   - [macOS Apple Silicon](#macos-apple-silicon)
@@ -31,7 +32,7 @@
 **⚡ Cull thousands of photos in minutes, not hours. ⚡**
 
 [![CI](https://github.com/ratdon/TurboCull/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ratdon/TurboCull/actions/workflows/ci.yml)
-[![Latest release](https://img.shields.io/github/v/release/ratdon/turbocull?include_prereleases&label=release)](https://github.com/ratdon/turbocull/releases)
+[![Latest release](https://img.shields.io/github/v/release/ratdon/turbocull?label=release)](https://github.com/ratdon/turbocull/releases/latest)
 [![Licence](https://img.shields.io/badge/licence-Unlicense%20%7C%20MIT%20%7C%20Apache--2.0-blue)](#licence)
 [![Made with Rust](https://img.shields.io/badge/made%20with-Rust-b7410e?logo=rust&logoColor=white)](https://www.rust-lang.org/)
 ![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-6c757d)
@@ -70,30 +71,42 @@ Extensions are case-insensitive:
 
 TurboCull uses an embedded thumbnail or preview sized for the current view when available. Standalone JPEG and HEIF images are decoded from the image itself, so they can be slower to load than RAW previews, depending on their dimensions and detail. RAWs without a usable preview and HEIFs without a compatible decoder can still be listed and rated. PNG, TIFF and other formats not listed above are not supported as photos.
 
+## Downloads
+
+These links follow the [latest release](https://github.com/ratdon/turbocull/releases/latest), excluding drafts and releases marked as prereleases. For `v0.1.0-alpha.4`, use the [versioned files under Assets](https://github.com/ratdon/turbocull/releases/tag/v0.1.0-alpha.4) until the first release with fixed filenames is published.
+
+| Platform | Download | Checksum |
+| :--- | :--- | :--- |
+| 🪟 Windows x64 | [Installer (.exe)](https://github.com/ratdon/turbocull/releases/latest/download/turbocull-windows-x64-setup.exe) | [SHA-256](https://github.com/ratdon/turbocull/releases/latest/download/turbocull-windows-x64-setup.exe.sha256) |
+| | [Portable (.zip)](https://github.com/ratdon/turbocull/releases/latest/download/turbocull-windows-x64.zip) | [SHA-256](https://github.com/ratdon/turbocull/releases/latest/download/turbocull-windows-x64.zip.sha256) |
+| 🍎 macOS Apple Silicon | [Portable (.tar.gz)](https://github.com/ratdon/turbocull/releases/latest/download/turbocull-aarch64-apple-darwin.tar.gz) | [SHA-256](https://github.com/ratdon/turbocull/releases/latest/download/turbocull-aarch64-apple-darwin.tar.gz.sha256) |
+| 🐧 Linux x64 | [Portable (.tar.gz)](https://github.com/ratdon/turbocull/releases/latest/download/turbocull-x86_64-unknown-linux-gnu.tar.gz) | [SHA-256](https://github.com/ratdon/turbocull/releases/latest/download/turbocull-x86_64-unknown-linux-gnu.tar.gz.sha256) |
+| 📦 Source code | [ZIP and TAR.GZ archives](https://github.com/ratdon/turbocull/releases/latest#source-code) | — |
+
 ## Installation
 
-Grab a build for your platform below, or jump straight to [building from source](#from-source-all-platforms).
+Choose a package from [Downloads](#downloads), or open [Releases](https://github.com/ratdon/TurboCull/releases) for other versions. The **Source code** archives are for [building from source](#from-source-all-platforms), not ready-to-run apps.
 
 Two things apply to every download:
 
-- **Verify the checksum.** Every release asset ships with a `.sha256` file — compare it with your download's SHA-256 before running anything.
+- **Verify the checksum.** Download the file with the same package name plus `.sha256` and compare its contents with the package's SHA-256 before running anything.
 - **Builds are unsigned.** Release binaries are not signed or notarized, so your OS may warn about them. **Prefer building from source if you want to avoid warnings about downloaded unsigned builds.**
 
 ### Windows x64
 
-When a release is available:
+- **Installer:** Run `turbocull-windows-x64-setup.exe` to install for the current user.
+- **Portable ZIP:** Extract all files from `turbocull-windows-x64.zip` and launch `TurboCull.exe`.
 
-1. Download the setup EXE or portable ZIP from [Releases](https://github.com/ratdon/TurboCull/releases).
-2. Compare the download's SHA-256 with its `.sha256` file.
-3. Run the EXE to install for the current user, **or** extract all files from the ZIP and launch `TurboCull.exe`.
-4. If TurboCull fails to start, install the [Microsoft Visual C++ Redistributable (x64)](https://aka.ms/vs/17/release/vc_redist.x64.exe) — the native DLLs can require it.
+If TurboCull fails to start, install the [Microsoft Visual C++ Redistributable (x64)](https://aka.ms/vs/17/release/vc_redist.x64.exe) — the native DLLs can require it.
 
 > [!NOTE]
 > Because the builds are unsigned, SmartScreen may warn or block installation. Confirm the download came from this project's release page, and follow your organization's security policy. Screenshots will be added after a clean-machine test.
 
 ### macOS Apple Silicon
 
-**Option A — Homebrew (recommended).** The formula compiles TurboCull on your Mac, avoiding the usual Gatekeeper warning for a quarantined unsigned download. It builds from `main` and installs `jpeg-turbo` and `libheif` separately:
+**Portable archive:** Download `turbocull-aarch64-apple-darwin.tar.gz`, extract the entire archive, and run `./turbocull` in Terminal from the extracted folder. No signed or notarized app or DMG is provided.
+
+**Homebrew (build from source):** The formula compiles TurboCull on your Mac, avoiding the usual Gatekeeper warning for a quarantined unsigned download. It builds from `main` rather than a release and installs `jpeg-turbo` and `libheif` separately:
 
 ```sh
 brew tap ratdon/turbocull https://github.com/ratdon/TurboCull.git
@@ -102,23 +115,11 @@ brew install --HEAD ratdon/turbocull/turbocull
 turbocull
 ```
 
-**Option B — prebuilt archive.** When a release is available:
-
-1. Download the `aarch64-apple-darwin` archive and its `.sha256` from [Releases](https://github.com/ratdon/TurboCull/releases).
-2. Verify the checksum and extract the complete archive.
-3. Run `./turbocull` from the extracted folder.
-
-No signed or notarized app or DMG is provided.
-
 ### Linux x64
 
-When a release is available:
+**Portable archive:** Download `turbocull-x86_64-unknown-linux-gnu.tar.gz`, extract the entire archive, and run `./turbocull` from the extracted folder — not `turbocull-bin`.
 
-1. Download the `x86_64-unknown-linux-gnu` archive and its `.sha256` from [Releases](https://github.com/ratdon/TurboCull/releases).
-2. Verify the checksum and extract the complete archive.
-3. Run `./turbocull` — not `turbocull-bin`.
-
-No WSL is required. The archive needs a compatible system runtime and graphics stack; older Ubuntu versions may need a source build. See the [contributor guide](docs/contribute.md#for-developers) and [usage notes](docs/contribute.md#for-users). A [local source build](docs/contribute.md#for-developers) also avoids running a downloaded unsigned TurboCull binary; macOS Gatekeeper and Windows SmartScreen do not apply on Linux.
+The archive needs a compatible system runtime and graphics stack. On older Ubuntu versions, you may need to [build from source](#from-source-all-platforms).
 
 ### From source (all platforms)
 
@@ -176,7 +177,7 @@ JPEG, HEIF and pinned RAW previews can load ahead into a bounded memory cache. T
 
 ## Status
 
-TurboCull is young — its first alpha, `0.1.0-alpha.1` — and this table is the honest state of play:
+TurboCull is in alpha. [Releases](https://github.com/ratdon/TurboCull/releases) include desktop packages for all three platforms. Hands-on testing is still limited:
 
 | Item | State |
 | :--- | :--- |

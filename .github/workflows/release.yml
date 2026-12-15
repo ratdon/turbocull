@@ -84,11 +84,18 @@ jobs:
           SHA: ${{ steps.version.outputs.sha }}
           REUSE: ${{ steps.version.outputs.reuse }}
         run: |
+          installer="turbocull-windows-x64-setup.exe"
+          windows="turbocull-windows-x64.zip"
+          macos="turbocull-aarch64-apple-darwin.tar.gz"
+          linux="turbocull-x86_64-unknown-linux-gnu.tar.gz"
           assets=()
-          for suffix in windows-x64.zip windows-x64-setup.exe aarch64-apple-darwin.tar.gz x86_64-unknown-linux-gnu.tar.gz; do
-            asset="turbocull-${TAG#v}-$suffix"
-            test -s "$asset" || { echo "Missing or empty release asset: $asset" >&2; exit 1; }
-            sha256sum --check --strict "$asset.sha256"
+          for asset in "$installer" "$windows" "$macos" "$linux"; do
+            package="turbocull-${TAG#v}-${asset#turbocull-}"
+            test -s "$package" || { echo "Missing or empty release asset: $package" >&2; exit 1; }
+            tr -d '\r' < "$package.sha256" | sha256sum --check --strict
+            # GitHub's latest/download links require a fixed filename.
+            mv "$package" "$asset"
+            sha256sum "$asset" > "$asset.sha256"
             assets+=("$asset" "$asset.sha256")
           done
           if [[ "$REUSE" != true ]]; then
@@ -101,8 +108,28 @@ jobs:
           fi
           target=$(gh api "repos/$GH_REPO/commits/refs/tags/$TAG" --jq '.sha')
           [[ "$target" == "$SHA" ]] || { echo "::error::$TAG no longer points to $SHA"; exit 1; }
+          repo_url="$GITHUB_SERVER_URL/$GH_REPO"
+          download="$repo_url/releases/download/$TAG"
+          source="$repo_url/archive/refs/tags/$TAG"
+          notes=$(cat <<EOF
+          ## Downloads
+
+          ### 🪟 Windows x64
+          - [Installer (.exe)]($download/$installer) · [SHA-256]($download/$installer.sha256)
+          - [Portable (.zip)]($download/$windows) · [SHA-256]($download/$windows.sha256)
+
+          ### 🍎 macOS Apple Silicon
+          - [Portable (.tar.gz)]($download/$macos) · [SHA-256]($download/$macos.sha256)
+
+          ### 🐧 Linux x64
+          - [Portable (.tar.gz)]($download/$linux) · [SHA-256]($download/$linux.sha256)
+
+          ### Source code
+          - [ZIP]($source.zip) · [TAR.GZ]($source.tar.gz)
+          EOF
+          )
           # An explicit historical --target can require workflow write access even for an existing tag.
-          flags=(--verify-tag --draft --generate-notes)
+          flags=(--verify-tag --draft --generate-notes --notes "$notes")
           if [[ "${TAG%%+*}" == *-* ]]; then
             flags+=(--prerelease)
           fi

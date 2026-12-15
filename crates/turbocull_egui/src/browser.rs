@@ -11,12 +11,14 @@ use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
 use eframe::egui;
 use turbocull_egui::platform::locations::{
     BrowserRoots, FolderListing, Location, LocationKind, browser_roots, display_name,
-    list_subfolders, plain_path, same_folder,
+    has_subfolders, list_subfolders, plain_path, same_folder,
 };
 
 use super::{CloseTarget, DesktopApp};
 
 type ListingResult = Result<FolderListing, String>;
+type ProbeResult = Result<bool, String>;
+const MAX_PROBES: usize = 4;
 
 /// Tree indent per level and expander box side, in text units (design 13.4).
 const INDENT: f32 = 1.1;
@@ -33,6 +35,8 @@ pub(super) struct BrowserState {
     roots: Option<BrowserRoots>,
     roots_pending: Option<Receiver<BrowserRoots>>,
     nodes: HashMap<PathBuf, Node>,
+    probes: Vec<(PathBuf, Receiver<ProbeResult>)>,
+    hints: HashMap<PathBuf, ProbeResult>,
     sender: Sender<(PathBuf, ListingResult)>,
     receiver: Receiver<(PathBuf, ListingResult)>,
     /// Open folder the tree was last expanded to.
@@ -47,6 +51,8 @@ impl Default for BrowserState {
             roots: None,
             roots_pending: None,
             nodes: HashMap::new(),
+            probes: Vec::new(),
+            hints: HashMap::new(),
             sender,
             receiver,
             revealed: None,
@@ -63,12 +69,40 @@ pub(super) struct BrowserActions {
 /// What the tree asked for while it was drawn; applied after drawing.
 #[derive(Default)]
 struct TreeActions {
+    probe: Vec<PathBuf>,
     open: Option<PathBuf>,
     toggle: Option<PathBuf>,
     refresh: bool,
 }
 
 impl BrowserState {
+    fn probe(&mut self, path: PathBuf) {
+        let (sender, receiver) = mpsc::sync_channel(1);
+        let folder = path.clone();
+        match std::thread::Builder::new()
+            .name("turbocull-folder-probe".into())
+            .spawn(move || {
+                let result = has_subfolders(&folder).map_err(|error| error.to_string());
+                let _ = sender.send(result);
+            }) {
+            Ok(_) => self.probes.push((path, receiver)),
+            Err(error) => {
+                self.hints.insert(path, Err(error.to_string()));
+            }
+        }
+    }
+
+    fn expandable(&self, path: &Path) -> Option<bool> {
+        if let Some(node) = self.nodes.get(path) {
+            return match &node.listing {
+                Some(Ok(listing)) => Some(!listing.folders.is_empty()),
+                _ if node.expanded => Some(true),
+                _ => None,
+            };
+        }
+        self.hints.get(path)?.as_ref().ok().copied()
+    }
+
     #[cfg(test)]
     pub(super) fn is_listing(&self) -> bool {
         self.roots_pending.is_some() || self.nodes.values().any(|node| node.loading)
@@ -101,6 +135,9 @@ impl BrowserState {
 
     /// Lists every expanded folder and the roots again.
     fn refresh(&mut self) {
+        self.probes.clear();
+        self.hints.clear();
+        (self.sender, self.receiver) = mpsc::channel();
         self.roots_pending = None;
         self.roots = None;
         let expanded: Vec<PathBuf> = self
@@ -117,6 +154,15 @@ impl BrowserState {
 
     /// Receives finished listings; true while any is still running.
     fn poll(&mut self) -> bool {
+        self.probes.retain(|(path, receiver)| {
+            let result = match receiver.try_recv() {
+                Ok(result) => result,
+                Err(TryRecvError::Empty) => return true,
+                Err(TryRecvError::Disconnected) => Err("Folder check stopped".into()),
+            };
+            self.hints.insert(path.clone(), result);
+            false
+        });
         while let Ok((path, result)) = self.receiver.try_recv() {
             let node = self.nodes.entry(path).or_default();
             node.loading = false;
@@ -148,7 +194,9 @@ impl BrowserState {
                 self.roots = Some(BrowserRoots::default());
             }
         }
-        self.roots_pending.is_some() || self.nodes.values().any(|node| node.loading)
+        !self.probes.is_empty()
+            || self.roots_pending.is_some()
+            || self.nodes.values().any(|node| node.loading)
     }
 
     /// Expands the tree down to `open` under the deepest root that contains it.
@@ -283,8 +331,8 @@ impl Tree<'_> {
         let (state, open) = (self.state, self.open);
         let actions = &mut self.actions;
         let node = state.nodes.get(path);
-        let expanded = node.is_some_and(|node| node.expanded);
-        let empty = matches!(node.and_then(|node| node.listing.as_ref()), Some(Ok(listing)) if listing.folders.is_empty());
+        let expandable = state.expandable(path);
+        let expanded = expandable == Some(true) && node.is_some_and(|node| node.expanded);
         let is_open = open.is_some_and(|open| same_folder(open, path));
         let indent = crate::appearance::text_units(ui.ctx(), INDENT);
         let expander_side = crate::appearance::text_units(ui.ctx(), EXPANDER);
@@ -293,12 +341,35 @@ impl Tree<'_> {
         if !ui.is_rect_visible(slot) {
             ui.allocate_exact_size(size, egui::Sense::hover());
         } else {
+            if node.is_none()
+                && !state.hints.contains_key(path)
+                && state.probes.len() + actions.probe.len() < MAX_PROBES
+                && !state.probes.iter().any(|(pending, _)| pending == path)
+                && !actions.probe.iter().any(|pending| pending == path)
+            {
+                actions.probe.push(path.to_path_buf());
+            }
             let layout = egui::Layout::left_to_right(egui::Align::Center);
             ui.allocate_ui_with_layout(size, layout, |ui| {
                 ui.spacing_mut().item_spacing.x = 4.0;
                 ui.add_space(depth as f32 * indent);
-                if empty {
-                    ui.add_space(expander_side);
+                if expandable != Some(true) {
+                    let error = match node {
+                        Some(node) => node
+                            .listing
+                            .as_ref()
+                            .and_then(|listing| listing.as_ref().err()),
+                        None => state.hints.get(path).and_then(|hint| hint.as_ref().err()),
+                    };
+                    if let Some(error) = error {
+                        ui.colored_label(ui.visuals().error_fg_color, "!")
+                            .on_hover_text(error);
+                    } else {
+                        ui.allocate_exact_size(
+                            egui::Vec2::splat(expander_side),
+                            egui::Sense::hover(),
+                        );
+                    }
                 } else if expander(ui, expanded).clicked() {
                     actions.toggle = Some(path.to_path_buf());
                 }
@@ -311,7 +382,7 @@ impl Tree<'_> {
                 if response.clicked() {
                     actions.open = Some(path.to_path_buf());
                 }
-                if response.double_clicked() {
+                if expandable != Some(false) && response.double_clicked() {
                     actions.toggle = Some(path.to_path_buf());
                 }
                 response.context_menu(|ui| {
@@ -320,9 +391,10 @@ impl Tree<'_> {
                         actions.open = Some(path.to_path_buf());
                         ui.close();
                     }
-                    if ui
-                        .button(if expanded { "Collapse" } else { "Expand" })
-                        .clicked()
+                    if expandable != Some(false)
+                        && ui
+                            .button(if expanded { "Collapse" } else { "Expand" })
+                            .clicked()
                     {
                         actions.toggle = Some(path.to_path_buf());
                         ui.close();
@@ -506,6 +578,12 @@ impl DesktopApp {
         if refresh || actions.refresh {
             self.browser.refresh();
             self.browser.revealed = None;
+        } else if !actions.probe.is_empty() {
+            for path in actions.probe {
+                self.browser.probe(path);
+            }
+            ui.ctx()
+                .request_repaint_after(std::time::Duration::from_millis(50));
         }
         BrowserActions { open: actions.open }
     }
@@ -514,6 +592,31 @@ impl DesktopApp {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn expander_waits_for_a_visible_child_and_prefers_the_full_listing() {
+        let mut state = BrowserState {
+            roots: Some(BrowserRoots::default()),
+            ..Default::default()
+        };
+        let path = Path::new("album");
+        assert_eq!(state.expandable(path), None);
+        for found in [false, true] {
+            let (sender, receiver) = mpsc::sync_channel(1);
+            state.probes.push((path.to_owned(), receiver));
+            sender.send(Ok(found)).unwrap();
+            state.poll();
+            assert_eq!(state.expandable(path), Some(found));
+        }
+        state
+            .sender
+            .send((path.to_owned(), Ok(FolderListing::default())))
+            .unwrap();
+        state.poll();
+        assert_eq!(state.expandable(path), Some(false));
+        state.refresh();
+        assert_eq!(state.expandable(path), None);
+    }
 
     #[test]
     fn open_folder_comparison_resolves_aliases_but_not_other_folders() {

@@ -331,25 +331,35 @@ pub fn folders_overlap(a: &Path, b: &Path) -> bool {
     })
 }
 
+fn visible_subfolders(directory: &Path) -> io::Result<impl Iterator<Item = io::Result<PathBuf>>> {
+    Ok(fs::read_dir(directory)?.filter_map(|entry| {
+        let entry = match entry {
+            Ok(entry) => entry,
+            Err(error) => return Some(Err(error)),
+        };
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if name.starts_with('.') || name.starts_with('$') || name == "System Volume Information" {
+            return None;
+        }
+        match entry.file_type() {
+            Ok(kind) if kind.is_dir() && !is_hidden(&entry) => Some(Ok(entry.path())),
+            Ok(_) => None,
+            Err(error) => Some(Err(error)),
+        }
+    }))
+}
+
+/// Checks for a tree expander without collecting or sorting the entire listing.
+pub fn has_subfolders(directory: &Path) -> io::Result<bool> {
+    Ok(visible_subfolders(directory)?.next().transpose()?.is_some())
+}
+
 /// Lists every non-hidden subfolder of `directory`; only the file system bounds the count
 /// (FR-11). Symbolic links are not followed, so a listed folder is always a real directory
 /// at that path.
 pub fn list_subfolders(directory: &Path) -> io::Result<FolderListing> {
-    let mut folders = Vec::new();
-    for entry in fs::read_dir(directory)? {
-        let entry = entry?;
-        let name = entry.file_name();
-        let name = name.to_string_lossy();
-        if name.starts_with('.')
-            || name.starts_with('$')
-            || name == "System Volume Information"
-            || !entry.file_type()?.is_dir()
-            || is_hidden(&entry)
-        {
-            continue;
-        }
-        folders.push(entry.path());
-    }
+    let mut folders = visible_subfolders(directory)?.collect::<io::Result<Vec<_>>>()?;
     folders.sort_by_cached_key(|path| {
         let name = display_name(path);
         (name.to_lowercase(), name)
@@ -459,6 +469,13 @@ mod tests {
             .map(|path| display_name(path))
             .collect();
         assert_eq!(names, ["Alpha", "alpha2", "beta"]);
+        assert!(has_subfolders(&root).unwrap());
+        let leaf = root.join("beta");
+        assert!(!has_subfolders(&leaf).unwrap());
+        fs::write(leaf.join("photo.ARW"), b"x").unwrap();
+        fs::create_dir(leaf.join(".hidden")).unwrap();
+        assert!(!has_subfolders(&leaf).unwrap());
+        assert!(has_subfolders(&root.join("missing")).is_err());
         assert!(list_subfolders(&root.join("missing")).is_err());
         assert!(list_subfolders(&root.join("photo.ARW")).is_err());
         let roots = browser_roots();
