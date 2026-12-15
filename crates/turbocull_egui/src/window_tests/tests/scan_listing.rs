@@ -64,7 +64,15 @@ fn shown(app: &DesktopApp) -> Option<&str> {
 fn opening_scan_describes_supported_photos_without_naming_a_single_raw_format() {
     let context = debug_context();
     let mut app = DesktopApp::new(Default::default());
-    app.scanning_path = Some(PathBuf::from("photos"));
+    frame_with(&mut app, &context, Vec::new());
+    let header_bottom = || {
+        eframe::egui::panel::PanelState::load(&context, eframe::egui::Id::new("commands"))
+            .unwrap()
+            .outer_rect
+            .bottom()
+    };
+    let before_scan = header_bottom();
+    app.scanning_path = Some(PathBuf::from("W".repeat(240)));
     let (_sender, receiver) = mpsc::channel();
     app.pending_scan = Some(receiver);
 
@@ -74,7 +82,11 @@ fn opening_scan_describes_supported_photos_without_naming_a_single_raw_format() 
         super::paths::widgets(&context, "Scanning for supported photos...").len(),
         1
     );
-    assert_eq!(super::paths::widgets(&context, "Cancel Scan").len(), 1);
+    let [cancel] = super::paths::widgets(&context, "Cancel Scan")
+        .try_into()
+        .unwrap();
+    assert!(cancel.bottom() <= before_scan);
+    assert_eq!(header_bottom(), before_scan);
 }
 
 #[test]

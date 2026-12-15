@@ -11,10 +11,25 @@ const XMP_TEXT_WIDTH: f32 = 32.5;
 
 impl DesktopApp {
     pub(crate) fn folder_header(&mut self, ui: &mut eframe::egui::Ui, act: &mut FrameActions) {
+        ui.separator();
+        let row = ui.spacing().interact_size.y.max(
+            ui.text_style_height(&eframe::egui::TextStyle::Button)
+                + 2.0 * ui.spacing().button_padding.y,
+        );
+        let height = 2.0 * row + ui.spacing().item_spacing.y;
+        eframe::egui::ScrollArea::vertical()
+            .min_scrolled_height(height)
+            .max_height(height)
+            .auto_shrink([false, false])
+            .show(ui, |ui| self.folder_controls(ui, act));
+        self.poll_frame_reads(ui.ctx());
+        self.xmp_confirm_window(ui.ctx(), act);
+    }
+
+    fn folder_controls(&mut self, ui: &mut eframe::egui::Ui, act: &mut FrameActions) {
         if self.folder.is_some() {
             self.open_folder_row(ui, act);
         } else {
-            ui.separator();
             ui.horizontal_wrapped(|ui| {
                 if let Some(path) = &self.scanning_path {
                     folder_label(ui, path);
@@ -34,8 +49,6 @@ impl DesktopApp {
                 }
             });
         }
-        self.poll_frame_reads(ui.ctx());
-        self.xmp_confirm_window(ui.ctx(), act);
     }
 
     fn open_folder_row(&mut self, ui: &mut eframe::egui::Ui, act: &mut FrameActions) {
@@ -54,7 +67,6 @@ impl DesktopApp {
         {
             return;
         }
-        ui.separator();
         ui.horizontal_wrapped(|ui| {
             let mut shown = false;
             let mut separate = |ui: &mut eframe::egui::Ui| {

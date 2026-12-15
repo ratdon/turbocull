@@ -280,8 +280,22 @@ fn direct_mode_hides_sync_and_database_controls_unless_the_setting_shows_them() 
             .unwrap()
             .outer_rect
     };
-    let compact = commands();
-    assert!(compact.bottom() - xmp.bottom() < xmp.height());
+    let idle = commands();
+    assert!(idle.bottom() - xmp.bottom() >= 2.0 * xmp.height());
+    let (_sender, receiver) = mpsc::channel();
+    app.pending_scan = Some(receiver);
+    app.scan_progress = Some(DiscoveryProgress {
+        photos: 1000,
+        ..Default::default()
+    });
+    frame_with(&mut app, &context, Vec::new());
+    assert!(shown(&context, "Cancel Scan"));
+    assert_eq!(commands().bottom(), idle.bottom());
+    app.pending_scan = None;
+    app.scan_progress = None;
+    frame_with(&mut app, &context, Vec::new());
+    assert!(!shown(&context, "Cancel Scan"));
+    assert_eq!(commands().bottom(), idle.bottom());
     for hidden in ["Sync Now", "Database ⏷", "Discard Saved State..."] {
         assert!(!shown(&context, hidden), "{hidden}");
     }
@@ -295,7 +309,7 @@ fn direct_mode_hides_sync_and_database_controls_unless_the_setting_shows_them() 
     frame_with(&mut app, &context, Vec::new());
     frame_with(&mut app, &context, Vec::new());
     assert!(shown(&context, "Database ⏷"));
-    assert!(commands().height() >= compact.height() + xmp.height());
+    assert_eq!(commands().bottom(), idle.bottom());
     assert!(!shown(&context, "Sync Now"));
     click(&mut app, &context, "Database ⏷");
     for item in [
