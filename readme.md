@@ -80,10 +80,10 @@ TurboCull uses an embedded thumbnail or preview sized for the current view when 
 
 | Platform | Download | Checksum |
 | :--- | :--- | :--- |
-| 🪟 Windows x64 | [Installer (.exe)](https://github.com/ratdon/turbocull/releases/latest/download/turbocull-windows-x64-setup.exe) | [SHA-256](https://github.com/ratdon/turbocull/releases/latest/download/turbocull-windows-x64-setup.exe.sha256) |
+| Windows x64 | [Installer (.exe)](https://github.com/ratdon/turbocull/releases/latest/download/turbocull-windows-x64-setup.exe) | [SHA-256](https://github.com/ratdon/turbocull/releases/latest/download/turbocull-windows-x64-setup.exe.sha256) |
 | | [Portable (.zip)](https://github.com/ratdon/turbocull/releases/latest/download/turbocull-windows-x64.zip) | [SHA-256](https://github.com/ratdon/turbocull/releases/latest/download/turbocull-windows-x64.zip.sha256) |
-| 🍎 macOS Apple Silicon | [Portable (.tar.gz)](https://github.com/ratdon/turbocull/releases/latest/download/turbocull-aarch64-apple-darwin.tar.gz) | [SHA-256](https://github.com/ratdon/turbocull/releases/latest/download/turbocull-aarch64-apple-darwin.tar.gz.sha256) |
-| 🐧 Linux x64 | [Portable (.tar.gz)](https://github.com/ratdon/turbocull/releases/latest/download/turbocull-x86_64-unknown-linux-gnu.tar.gz) | [SHA-256](https://github.com/ratdon/turbocull/releases/latest/download/turbocull-x86_64-unknown-linux-gnu.tar.gz.sha256) |
+| macOS Apple Silicon | [Portable (.tar.gz)](https://github.com/ratdon/turbocull/releases/latest/download/turbocull-aarch64-apple-darwin.tar.gz) | [SHA-256](https://github.com/ratdon/turbocull/releases/latest/download/turbocull-aarch64-apple-darwin.tar.gz.sha256) |
+| Linux x64 | [Portable (.tar.gz)](https://github.com/ratdon/turbocull/releases/latest/download/turbocull-x86_64-unknown-linux-gnu.tar.gz) | [SHA-256](https://github.com/ratdon/turbocull/releases/latest/download/turbocull-x86_64-unknown-linux-gnu.tar.gz.sha256) |
 | 📦 Source code | [ZIP and TAR.GZ archives](https://github.com/ratdon/turbocull/releases/latest#source-code) | — |
 
 ## Installation
