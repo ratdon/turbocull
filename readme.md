@@ -44,6 +44,8 @@
 
 ---
 
+**You choose the keepers.** TurboCull is for manual photo culling. It doesn't use AI to rate photos or automatically decide which shots to keep.
+
 TurboCull helps you sort RAW, JPEG and HEIF photos on Windows, macOS and Linux. Open a folder, group shots by burst, check focus and mark your keepers with keyboard shortcuts. You can do it all offline, without a subscription or a catalogue import.
 
 For fast RAW browsing, TurboCull shows the JPEG previews your camera embedded in each file instead of developing the sensor data. It saves star ratings and **Keep** flags locally before reporting success. You can also export those decisions to XMP sidecars.
@@ -155,6 +157,10 @@ Three steps to your first cull:
 See the [usage notes](docs/contribute.md#for-users) for saved data and troubleshooting.
 
 ## FAQ
+
+**Can TurboCull automatically cull my photos with AI?**
+
+No. AI can mistake intentional motion blur for a missed shot or overlook the composition you had in mind. TurboCull groups bursts and helps you check focus, but you decide which frames to rate and keep.
 
 **Is TurboCull free, and can I use it offline?**
 
