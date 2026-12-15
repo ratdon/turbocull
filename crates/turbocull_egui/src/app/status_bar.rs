@@ -1,6 +1,5 @@
-//! The bottom status bar, one row per purpose (owner decision 2026-10-19 (c)): errors, then
-//! messages (each row only while it has text), then the folder and selection row, then the
-//! displayed photo. Failures also open an OK dialog; this row keeps them visible afterwards.
+//! The bottom status bar: errors and messages, then the folder and selection row, then the
+//! displayed photo. Failures also open an OK dialog; this bar keeps them visible afterwards.
 
 use super::folder_bar::folder_label;
 use super::frame::FrameActions;
@@ -22,48 +21,53 @@ fn message_label(ui: &mut egui::Ui, text: &str, colour: egui::Color32) {
 
 impl DesktopApp {
     pub(crate) fn status_bar(&mut self, ui: &mut egui::Ui, act: &mut FrameActions) {
+        let any = |row| {
+            [StatusSide::Left, StatusSide::Right]
+                .into_iter()
+                .any(|side| !self.settings.status_bar.shown(row, side).is_empty())
+        };
+        let folder_row =
+            any(StatusRow::Folder) && (self.folder.is_some() || self.scan_text().is_some());
+        let photo_row =
+            any(StatusRow::Photo) && self.folder.is_some() && self.selected_review.is_none();
+        let show_messages = self.settings.status_bar.messages;
+        let show_notice = |&(_, error): &(&str, bool)| error || show_messages;
+        if !folder_row && !photo_row && !self.status_messages().iter().any(show_notice) {
+            return;
+        }
         egui::Panel::bottom("status-bar").show(ui, |ui| {
             let (errors, messages): (Vec<_>, Vec<_>) = self
                 .status_messages()
                 .into_iter()
+                .filter(show_notice)
                 .partition(|(_, error)| *error);
-            if !errors.is_empty() {
-                let colour = ui.visuals().error_fg_color;
-                ui.horizontal(|ui| {
-                    ui.vertical(|ui| {
-                        for (text, _) in &errors {
-                            message_label(ui, text, colour);
-                        }
-                    });
+            if !errors.is_empty() || !messages.is_empty() {
+                crate::appearance::compact_rows(ui, "status-notices", 3, |ui| {
+                    for (text, _) in errors {
+                        message_label(ui, text, ui.visuals().error_fg_color);
+                    }
+                    for (text, _) in messages {
+                        message_label(ui, text, ui.visuals().text_color());
+                    }
                 });
-                ui.separator();
+                if folder_row || photo_row {
+                    ui.separator();
+                }
             }
-            if !messages.is_empty() && self.settings.status_bar.messages {
-                let colour = ui.visuals().text_color();
+            if folder_row {
                 ui.horizontal(|ui| {
-                    ui.vertical(|ui| {
-                        for (text, _) in &messages {
-                            message_label(ui, text, colour);
-                        }
-                    });
+                    ui.set_min_height(crate::appearance::control_row_height(ui));
+                    self.folder_row(ui, act);
                 });
-                ui.separator();
             }
-            let any = |row| {
-                [StatusSide::Left, StatusSide::Right]
-                    .into_iter()
-                    .any(|side| !self.settings.status_bar.shown(row, side).is_empty())
-            };
-            let folder_row = any(StatusRow::Folder);
-            let photo_row = any(StatusRow::Photo);
-            if folder_row && (self.folder.is_some() || self.scan_text().is_some()) {
-                ui.horizontal(|ui| self.folder_row(ui, act));
-            }
-            if photo_row && self.folder.is_some() && self.selected_review.is_none() {
+            if photo_row {
                 if folder_row {
                     ui.separator();
                 }
-                ui.horizontal(|ui| self.photo_row(ui, act));
+                ui.horizontal(|ui| {
+                    ui.set_min_height(crate::appearance::control_row_height(ui));
+                    self.photo_row(ui, act);
+                });
             }
         });
     }

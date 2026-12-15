@@ -54,6 +54,63 @@ pub(crate) fn text_units(context: &egui::Context, units: f32) -> f32 {
     units * em(context)
 }
 
+pub(crate) fn control_row_height(ui: &egui::Ui) -> f32 {
+    let padding = ui.spacing().button_padding.y * 2.0;
+    // A single-line text edit has two points of padding at each edge.
+    ui.spacing()
+        .interact_size
+        .y
+        .max(ui.text_style_height(&egui::TextStyle::Button) + padding)
+        .max(ui.text_style_height(&egui::TextStyle::Body) + 4.0)
+}
+
+pub(crate) fn status_line(ui: &mut egui::Ui, text: impl Into<egui::WidgetText>) {
+    ui.add(egui::Label::new(text).truncate());
+}
+
+pub(crate) fn fixed_scroll(
+    ui: &mut egui::Ui,
+    id: &str,
+    height: f32,
+    contents: impl FnOnce(&mut egui::Ui),
+) {
+    egui::ScrollArea::vertical()
+        .id_salt(id)
+        .min_scrolled_height(height)
+        .max_height(height)
+        .auto_shrink([false, false])
+        .show(ui, contents);
+}
+
+pub(crate) fn fixed_rows(
+    ui: &mut egui::Ui,
+    id: &str,
+    rows: u16,
+    contents: impl FnOnce(&mut egui::Ui),
+) {
+    fixed_scroll(ui, id, rows_height(ui, rows), contents);
+}
+
+pub(crate) fn compact_rows(
+    ui: &mut egui::Ui,
+    id: &str,
+    max_rows: u16,
+    contents: impl FnOnce(&mut egui::Ui),
+) {
+    let height = rows_height(ui, max_rows);
+    egui::ScrollArea::vertical()
+        .id_salt(id)
+        .min_scrolled_height(height)
+        .max_height(height)
+        .auto_shrink([false, true])
+        .show(ui, contents);
+}
+
+fn rows_height(ui: &egui::Ui, rows: u16) -> f32 {
+    f32::from(rows) * control_row_height(ui)
+        + f32::from(rows.saturating_sub(1)) * ui.spacing().item_spacing.y
+}
+
 fn scaled_styles(scale: f32) -> BTreeMap<egui::TextStyle, egui::FontId> {
     egui::Style::default()
         .text_styles

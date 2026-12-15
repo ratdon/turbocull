@@ -281,7 +281,6 @@ fn direct_mode_hides_sync_and_database_controls_unless_the_setting_shows_them() 
             .outer_rect
     };
     let idle = commands();
-    assert!(idle.bottom() - xmp.bottom() >= 2.0 * xmp.height());
     let (_sender, receiver) = mpsc::channel();
     app.pending_scan = Some(receiver);
     app.scan_progress = Some(DiscoveryProgress {
@@ -289,7 +288,13 @@ fn direct_mode_hides_sync_and_database_controls_unless_the_setting_shows_them() 
         ..Default::default()
     });
     frame_with(&mut app, &context, Vec::new());
-    assert!(shown(&context, "Cancel Scan"));
+    let [cancel]: [Rect; 1] = super::paths::widgets(&context, "Cancel Scan")
+        .try_into()
+        .unwrap();
+    assert!(
+        (0.0..cancel.height()).contains(&(idle.bottom() - cancel.bottom())),
+        "{idle:?} {cancel:?}"
+    );
     assert_eq!(commands().bottom(), idle.bottom());
     app.pending_scan = None;
     app.scan_progress = None;

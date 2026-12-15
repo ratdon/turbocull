@@ -372,10 +372,8 @@ impl DesktopApp {
                     ui.visuals().warn_fg_color,
                     "A copy marked \"not published\" may be the only record of those ratings and Keep flags. Deleting a copy cannot be undone; the photos themselves are never touched.",
                 );
-                eframe::egui::ScrollArea::vertical()
-                    .id_salt("retained-sessions")
-                    .max_height(crate::native_window::pane_height(ui, 18.5, 8.5))
-                    .show(ui, |ui| {
+                let height = crate::native_window::pane_height(ui, 18.5, 8.5);
+                crate::appearance::fixed_scroll(ui, "retained-sessions", height, |ui| {
                         for session in &self.retained_sessions {
                             let days = now
                                 .duration_since(session.modified)
@@ -399,7 +397,7 @@ impl DesktopApp {
                                 }
                             }
                         }
-                    });
+                });
                 ui.checkbox(
                     &mut self.retained_confirm,
                     "I understand the selected copies may hold the only record of their decisions",
@@ -414,12 +412,14 @@ impl DesktopApp {
                         .clicked();
                     cancel = ui.button("Cancel").clicked();
                 });
-                if let Some(message) = &self.retained_status {
-                    ui.label(message);
-                }
-                if let Some(error) = &self.retained_error {
-                    ui.colored_label(ui.visuals().error_fg_color, error);
-                }
+                crate::appearance::fixed_rows(ui, "retained-notices", 2, |ui| {
+                    if let Some(message) = &self.retained_status {
+                        ui.label(message);
+                    }
+                    if let Some(error) = &self.retained_error {
+                        ui.colored_label(ui.visuals().error_fg_color, error);
+                    }
+                });
             });
         cancel |= shown.close;
         if increase {

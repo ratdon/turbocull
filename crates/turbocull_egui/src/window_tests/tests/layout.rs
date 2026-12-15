@@ -3,6 +3,66 @@
 use super::*;
 
 #[test]
+fn folder_browser_status_does_not_move_the_tree() {
+    use super::paths::{debug_context, widgets};
+    use eframe::egui;
+
+    let context = debug_context();
+    let mut app = DesktopApp::new(Default::default());
+    let render_tree = |app: &mut DesktopApp, width| {
+        let mut output = context.run_ui(egui::RawInput::default(), |ui| {
+            ui.set_max_width(width);
+            app.folder_browser(ui);
+        });
+        output.textures_delta.clear();
+        let [tree] = widgets(&context, "Finding drives...").try_into().unwrap();
+        tree
+    };
+
+    let width = 300.0;
+    let idle = render_tree(&mut app, width);
+    let (_sender, receiver) = std::sync::mpsc::channel();
+    app.pending_folder = Some(receiver);
+    app.open_from_browser(PathBuf::from("photos"), &context);
+    let message = "Another folder is still opening.";
+    assert_eq!(render_tree(&mut app, width), idle);
+    let [status] = widgets(&context, message).try_into().unwrap();
+    assert!(status.bottom() < idle.top());
+
+    app.browser.status = None;
+    let narrow = 130.0;
+    let idle = render_tree(&mut app, narrow);
+    assert!(widgets(&context, message).is_empty());
+    app.browser.status = Some(crate::app::switch::CONVERSION_READS_FOLDER.into());
+    assert_eq!(render_tree(&mut app, narrow), idle);
+}
+
+#[test]
+fn fullscreen_status_error_does_not_move_the_exit_control() {
+    use super::paths::{debug_context, frame_with, widgets};
+    use panes::FullscreenPanel;
+    use turbocull_core::settings::layout::PanelMode;
+
+    let context = debug_context();
+    let mut app = DesktopApp::new(Default::default());
+    app.layout.fullscreen = true;
+    app.layout
+        .set_panel(FullscreenPanel::Status, PanelMode::Pinned);
+    let render_exit = |app: &mut DesktopApp| {
+        for _ in 0..3 {
+            frame_with(app, &context, Vec::new());
+        }
+        let [exit] = widgets(&context, "Exit Fullscreen").try_into().unwrap();
+        exit
+    };
+    let idle = render_exit(&mut app);
+    let error = "Cannot display this photo. ".repeat(50);
+    app.image_error = Some(error.clone());
+    assert_eq!(render_exit(&mut app), idle);
+    assert!(!widgets(&context, &error).is_empty());
+}
+
+#[test]
 fn panes_browser_detached_preview_and_fullscreen_keep_the_displayed_photo() {
     use commands::Command;
     use panes::{FullscreenPanel, Pane};

@@ -278,7 +278,7 @@ impl LayoutState {
             .show(&context, |ui| {
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
                     ui.set_width(width);
-                    body(ui);
+                    crate::appearance::fixed_rows(ui, "fullscreen-job-rows", 2, body);
                 })
             })
             .response;

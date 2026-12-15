@@ -29,11 +29,20 @@ fn the_copy_form_shows_the_photo_extension_and_sequence_start_only_for_numbered_
         turbocull_egui::platform::locations::first_photo_extension(&root.join("photos"));
     assert_eq!(app.folder_extension.as_deref(), Some(".ARW"));
 
+    let collisions_top = || {
+        let [label] = widgets(&context, "When a name is taken")
+            .try_into()
+            .unwrap();
+        label.top()
+    };
+    settle(&mut app, &context);
+    let before = collisions_top();
     let shown = |app: &mut DesktopApp, leaf: &str, rename: bool, name: &str| {
         app.leaf_template = leaf.into();
         app.rename_during_transfer = rename;
         app.name_template = name.into();
         settle(app, &context);
+        assert!((collisions_top() - before).abs() < 0.5);
         (
             !widgets(&context, ".ARW").is_empty(),
             !widgets(&context, "Sequence start").is_empty(),
@@ -47,6 +56,39 @@ fn the_copy_form_shows_the_photo_extension_and_sequence_start_only_for_numbered_
     // A numbered folder name needs a start even when the photos keep their names.
     assert_eq!(shown(&mut app, "{seq}", false, "{name}"), (false, true));
     assert_eq!(shown(&mut app, "{date}", false, "{name}"), (false, false));
+    stop_app(app);
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn conversion_options_keep_subsequent_fields_and_actions_in_place() {
+    let _preview_guard = PREVIEW_TEST_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let root = scratch("convert-layout");
+    let context = debug_context();
+    let mut app = copy_dialog_app(&root, &root.join("culled"), &context);
+    app.tool_dialog = None;
+    app.convert_dialog = true;
+    app.convert.naming = "{name}".into();
+    app.convert.full_resolution = true;
+    settle(&mut app, &context);
+    let top = |text| {
+        let [widget] = widgets(&context, text).try_into().unwrap();
+        widget.top()
+    };
+    let before = (top("JPEG quality"), top("Not Now"));
+    app.convert.full_resolution = false;
+    app.convert.naming = "{seq:4}".into();
+    settle(&mut app, &context);
+    assert!(!widgets(&context, "Sequence start").is_empty());
+    assert!((top("JPEG quality") - before.0).abs() < 0.5);
+    assert_eq!(top("Not Now"), before.1);
+    click(&mut app, &context, "More options");
+    settle(&mut app, &context);
+    assert!((top("JPEG quality") - before.0).abs() < 0.5);
+    assert_eq!(top("Not Now"), before.1);
+
     stop_app(app);
     fs::remove_dir_all(&root).unwrap();
 }

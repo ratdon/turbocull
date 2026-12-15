@@ -250,7 +250,7 @@ fn failures_are_recorded_grouped_and_shown_behind_problems() {
     ));
     fs::create_dir_all(&root).unwrap();
     let log = root.join("problems.log");
-    let context = eframe::egui::Context::default();
+    let context = super::paths::debug_context();
     let mut frame = eframe::Frame::_new_kittest();
     let mut app = DesktopApp::new(Default::default());
     app.problem_log = Some(log.clone());
@@ -294,8 +294,14 @@ fn failures_are_recorded_grouped_and_shown_behind_problems() {
     app.run_command(Command::Problems, &context);
     assert!(app.problems_open);
     render(&mut app);
+    render(&mut app);
     assert_eq!(app.problems.unread(), 0, "opening the list marks it read");
     assert_eq!(app.problems.entries().count(), 2);
+    let clear = || {
+        let [button] = super::paths::widgets(&context, "Clear").try_into().unwrap();
+        button
+    };
+    let before = clear();
 
     // A later success resolves the failure rather than leaving it looking ongoing.
     assert!(
@@ -306,6 +312,8 @@ fn failures_are_recorded_grouped_and_shown_behind_problems() {
 
     app.problems.clear();
     assert_eq!(app.problems.entries().count(), 0);
+    render(&mut app);
+    assert_eq!(clear(), before);
     fs::remove_dir_all(root).unwrap();
 }
 

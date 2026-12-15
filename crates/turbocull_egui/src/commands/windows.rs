@@ -104,15 +104,38 @@ impl DesktopApp {
         let shown = Dialog::new("Problems", [680.0, 540.0])
             .closable()
             .show(context, |ui| {
+                let count = self.problems.entries().count();
+                let summary = if count == 0 {
+                    "Nothing has failed this session.".into()
+                } else {
+                    format!(
+                        "{count} entries, {} unresolved. Newest first; repeats are grouped.",
+                        self.problems.unresolved()
+                    )
+                };
+                crate::appearance::status_line(ui, summary);
+                ui.horizontal(|ui| {
+                    if ui
+                        .add_enabled(count > 0, egui::Button::new("Copy"))
+                        .clicked()
+                    {
+                        ui.ctx().copy_text(self.problems.to_text());
+                    }
+                    if ui
+                        .add_enabled(count > 0, egui::Button::new("Clear"))
+                        .clicked()
+                    {
+                        self.problems.clear();
+                    }
+                    if let Some(path) = &self.problem_log {
+                        ui.weak(format!("Also written to {}", path.display()));
+                    } else {
+                        ui.weak("No log file is configured for this run.");
+                    }
+                });
                 if self.problems.entries().next().is_none() {
-                    ui.label("Nothing has failed this session.");
                     return;
                 }
-                ui.label(format!(
-                    "{} entries, {} unresolved. Newest first; repeats are grouped.",
-                    self.problems.entries().count(),
-                    self.problems.unresolved()
-                ));
                 ui.separator();
                 egui::ScrollArea::vertical()
                     .max_height(pane_height(ui, 32.5, 7.0))
@@ -151,19 +174,6 @@ impl DesktopApp {
                             .unwrap_or_else(|| "the log file".into())
                     ));
                 }
-                ui.horizontal(|ui| {
-                    if ui.button("Copy").clicked() {
-                        ui.ctx().copy_text(self.problems.to_text());
-                    }
-                    if ui.button("Clear").clicked() {
-                        self.problems.clear();
-                    }
-                    if let Some(path) = self.problem_log.clone() {
-                        ui.weak(format!("Also written to {}", path.display()));
-                    } else {
-                        ui.weak("No log file is configured for this run.");
-                    }
-                });
             });
         if shown.close {
             self.problems_open = false;

@@ -253,9 +253,12 @@ fn viewer_page(ui: &mut egui::Ui, dialog: &mut SettingsDialog) {
         row(ui, advanced, "Sharper image after", |ui| {
             number(ui, scope, "Sharper image after", &mut draft.inspection_dwell_ms, 0..=u32::MAX, " ms", Some(defaults.inspection_dwell_ms))
                 .on_hover_text("Counted after navigation stops; never while skimming. 0 requests the sharper image immediately.");
-            if draft.inspection_dwell_ms < 1_000 {
-                ui.colored_label(ui.visuals().warn_fg_color, "A shorter delay may slow culling. The sharper image may take longer than this delay, depending on your hardware and system load.");
-            }
+            let warning = if draft.inspection_dwell_ms < 1_000 {
+                "A shorter delay may slow culling. The sharper image may take longer than this delay, depending on your hardware and system load."
+            } else {
+                " "
+            };
+            crate::appearance::status_line(ui, egui::RichText::new(warning).color(ui.visuals().warn_fg_color));
         });
         row(ui, advanced, "Sharper image size", |ui| {
             sizing_editor(ui, scope, "inspection-sizing", "Sharper image", &mut draft.inspection_sizing, true);
