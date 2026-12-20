@@ -34,12 +34,11 @@
 **Find the keepers in your next burst.**
 
 [![CI](https://github.com/ratdon/TurboCull/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ratdon/TurboCull/actions/workflows/ci.yml)
-[![Latest release](https://img.shields.io/github/v/release/ratdon/turbocull?label=release)](https://github.com/ratdon/turbocull/releases/latest)
 [![Licence](https://img.shields.io/badge/licence-Unlicense%20%7C%20MIT%20%7C%20Apache--2.0-blue)](#licence)
 [![Made with Rust](https://img.shields.io/badge/made%20with-Rust-b7410e?logo=rust&logoColor=white)](https://www.rust-lang.org/)
 ![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-6c757d)
 
-[Download](https://github.com/ratdon/turbocull/releases/latest) · [Screenshots](#screenshots) · [Getting started](#getting-started) · [Supported photos](#supported-photos) · [FAQ](#faq) · [Documentation](#documentation)
+[![Download the latest release](https://img.shields.io/github/v/release/ratdon/turbocull?label=Download)](https://github.com/ratdon/turbocull/releases/latest) · [Screenshots](#screenshots) · [Getting started](#getting-started) · [Supported photos](#supported-photos) · [FAQ](#faq) · [Documentation](#documentation)
 
 </div>
 
@@ -116,16 +115,13 @@ If TurboCull fails to start, install the [Microsoft Visual C++ Redistributable (
 > [!NOTE]
 > Because the builds are unsigned, SmartScreen may warn or block installation. Choose **Don't run** if you can't verify the official release and checksum or if your organization's policy blocks installation.
 
-<details>
-<summary>Windows SmartScreen: "Windows protected your PC"</summary>
+**Windows SmartScreen: "Windows protected your PC"**
 
 Select **More info** to check the installer name. Windows lists the unsigned installer as **Unknown publisher**.
 
 | Initial warning | Installer details |
 | --- | --- |
 | ![SmartScreen highlighting More info](website/images/windows-unsigned-warning/1.jpg) | ![SmartScreen showing the TurboCull installer, Unknown publisher, Run anyway and Don't run](website/images/windows-unsigned-warning/2.jpg) |
-
-</details>
 
 ### macOS Apple Silicon
 
@@ -176,7 +172,7 @@ Three steps to your first cull:
 >
 > A complete scan of the writable destination folder can merge decisions from recognised copies for verified matching photos. Review the report before choosing **Delete renamed databases**, if offered. **Cancel** keeps the copies without undoing the merge. See the [usage notes](docs/contribute.md#for-users) for conflicts and missing photos.
 >
-> **Clearing a group decision is not undo.** Whole-group edits apply even to members hidden by filters. TurboCull asks before setting or clearing mixed ratings, or toggling Keep in a group with both kept and unkept photos. No confirmation is needed when every member shares the same value for the field being edited.
+> **Clearing a group decision is not undo.** Whole-group edits apply even to members hidden by filters. TurboCull asks before setting or clearing mixed ratings, or toggling Keep in a group with both kept and unkept photos.
 
 See the [usage notes](docs/contribute.md#for-users) for saved data and troubleshooting.
 
