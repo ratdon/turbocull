@@ -121,14 +121,14 @@ jobs:
           notes=$(cat <<EOF
           ## Downloads
 
-          ### 🪟 Windows x64
+          ### Windows x64
           - [Installer (.exe)]($download/$installer) · [SHA-256]($download/$installer.sha256)
           - [Portable (.zip)]($download/$windows) · [SHA-256]($download/$windows.sha256)
 
-          ### 🍎 macOS Apple Silicon
+          ### macOS Apple Silicon
           - [Portable (.tar.gz)]($download/$macos) · [SHA-256]($download/$macos.sha256)
 
-          ### 🐧 Linux x64
+          ### Linux x64
           - [Portable (.tar.gz)]($download/$linux) · [SHA-256]($download/$linux.sha256)
 
           ### Source code

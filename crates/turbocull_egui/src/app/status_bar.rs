@@ -1,6 +1,5 @@
-//! The bottom status bar, one row per purpose (owner decision 2026-10-19 (c)): errors, then
-//! messages (each row only while it has text), then positions, scan and selection, then the
-//! displayed photo. Failures also open an OK dialog; this row keeps them visible afterwards.
+//! The bottom status bar: errors and messages, then the folder and selection row, then the
+//! displayed photo. Failures also open an OK dialog; this bar keeps them visible afterwards.
 
 use super::folder_bar::folder_label;
 use super::frame::FrameActions;
@@ -52,6 +51,7 @@ fn status_line(
     mut draw: impl FnMut(&mut egui::Ui, StatusElement, bool) -> bool,
 ) {
     ui.horizontal(|ui| {
+        ui.set_min_height(crate::appearance::control_row_height(ui));
         let rtl = egui::Layout::right_to_left(egui::Align::Center).with_main_wrap(true);
         ui.with_layout(rtl, |ui| {
             let mut drawn = false;
@@ -79,40 +79,55 @@ fn status_line(
 
 impl DesktopApp {
     pub(crate) fn status_bar(&mut self, ui: &mut egui::Ui, act: &mut FrameActions) {
+        let any = |row| {
+            [StatusSide::Left, StatusSide::Right]
+                .into_iter()
+                .any(|side| !self.settings.status_bar.shown(row, side).is_empty())
+        };
+        let folder_row =
+            any(StatusRow::Folder) && (self.folder.is_some() || self.scan_text().is_some());
+        let photo_row =
+            any(StatusRow::Photo) && self.folder.is_some() && self.selected_review.is_none();
+        let mut notices = Vec::new();
+        for (index, (slot, error, visible)) in self.status_slots().into_iter().enumerate() {
+            // Some errors also gate viewer actions. Hide the row, not the failure.
+            let key = ui.make_persistent_id(("dismissed-status", index));
+            let dismissed = ui.data(|data| data.get_temp::<egui::Id>(key));
+            let current = slot.as_deref().map(egui::Id::new);
+            if dismissed.is_some() && dismissed != current {
+                ui.data_mut(|data| data.remove::<egui::Id>(key));
+            }
+            if visible
+                && (error || self.settings.status_bar.messages)
+                && dismissed != current
+                && current.is_some()
+            {
+                notices.push((key, index, error));
+            }
+        }
+        if !folder_row && !photo_row && notices.is_empty() {
+            return;
+        }
+        notices.sort_by_key(|&(_, _, error)| !error);
         egui::Panel::bottom("status-bar").show(ui, |ui| {
-            let show_messages = self.settings.status_bar.messages;
-            let slots = self.status_slots();
-            for errors in [true, false] {
-                let mut shown = false;
-                for (index, &(slot, error, visible)) in slots.iter().enumerate() {
-                    if error != errors {
-                        continue;
-                    }
-                    // Some errors also gate viewer actions. Hide the row, not the failure.
-                    let key = ui.make_persistent_id(("dismissed-status", index));
-                    let dismissed = ui.data(|data| data.get_temp::<egui::Id>(key));
-                    let current = slot.as_ref().map(egui::Id::new);
-                    if dismissed.is_some() && dismissed != current {
-                        ui.data_mut(|data| data.remove::<egui::Id>(key));
-                    }
-                    if visible
-                        && (errors || show_messages)
-                        && dismissed != current
-                        && let Some(text) = slot
-                    {
-                        if dismiss_clicked(ui, text, errors) {
+            if !notices.is_empty() {
+                crate::appearance::compact_rows(ui, "status-notices", 3, |ui| {
+                    let slots = self.status_slots();
+                    for (key, index, error) in notices {
+                        if let Some(text) = slots[index].0.as_deref()
+                            && dismiss_clicked(ui, text, error)
+                        {
                             ui.data_mut(|data| data.insert_temp(key, egui::Id::new(text)));
                         }
-                        shown = true;
                     }
-                }
-                if shown {
+                });
+                if folder_row || photo_row {
                     ui.separator();
                 }
             }
-            let folder_row = self.folder_rows(ui, act);
-            if self.folder.is_some() && self.selected_review.is_none() {
-                self.photo_row(ui, act, folder_row);
+            let has_folder_rows = folder_row && self.folder_rows(ui, act);
+            if photo_row {
+                self.photo_row(ui, act, has_folder_rows);
             }
         });
     }
@@ -145,6 +160,7 @@ impl DesktopApp {
         let has_positions = !positions.is_empty();
         if has_positions {
             ui.horizontal_wrapped(|ui| {
+                ui.set_min_height(crate::appearance::control_row_height(ui));
                 for (index, element) in positions.into_iter().enumerate() {
                     self.folder_element(ui, act, element, index != 0);
                 }

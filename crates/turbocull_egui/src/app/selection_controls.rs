@@ -185,8 +185,10 @@ impl DesktopApp {
                     if name.has_focus() {
                         self.tool_help_adds_to_folder = false;
                     }
-                    ui.end_row();
+                } else {
+                    super::dialogs::empty_form_row(ui, "File name");
                 }
+                ui.end_row();
                 if numbered {
                     ui.label("Sequence start");
                     numeric::number(
@@ -199,14 +201,40 @@ impl DesktopApp {
                         Some(1),
                     )
                     .on_hover_text("The first number {seq} gives; it counts up across the job");
-                    ui.end_row();
                 } else {
+                    super::dialogs::empty_form_row(ui, "Sequence start");
                     numeric::forget(ui.ctx(), FILE_JOB_SCOPE, "Sequence start");
                 }
+                ui.end_row();
                 ui.label("When a name is taken");
                 collision_policy_combo(ui, "tool-collisions", &mut self.collision_policy, transfer);
                 ui.end_row();
             });
+        self.file_job_invalid = numeric::problems(ui.ctx(), FILE_JOB_SCOPE);
+        if transfer {
+            let warning = if self.collision_policy == CollisionPolicy::Replace {
+                REPLACE_HELP
+            } else {
+                " "
+            };
+            crate::appearance::status_line(
+                ui,
+                eframe::egui::RichText::new(warning).color(ui.visuals().warn_fg_color),
+            );
+            tool_example(ui, self.leaf_examples(), "Folders");
+        }
+        let names = if renaming {
+            self.name_examples()
+        } else {
+            Ok(Vec::new())
+        };
+        tool_example(ui, names, "Example");
+        self.poll_frame_reads(ui.ctx());
+        crate::appearance::status_line(
+            ui,
+            eframe::egui::RichText::new(self.job_error.as_deref().unwrap_or(" "))
+                .color(ui.visuals().error_fg_color),
+        );
         let capture_offset = self.displayed_capture_offset();
         eframe::egui::CollapsingHeader::new("More options")
             .id_salt(("tool-options", tool.title()))
@@ -232,31 +260,16 @@ impl DesktopApp {
                 self.extension_form.show(ui, current.as_deref());
                 self.name_timezone.show(ui, capture_offset.as_deref());
             });
-        self.file_job_invalid = numeric::problems(ui.ctx(), FILE_JOB_SCOPE);
-        if transfer && self.collision_policy == CollisionPolicy::Replace {
-            ui.colored_label(ui.visuals().warn_fg_color, REPLACE_HELP);
-        }
-        let mut examples = Vec::new();
-        if transfer {
-            examples.push(self.leaf_examples().map(|found| (found, "Folders")));
-        }
-        if renaming {
-            examples.push(self.name_examples().map(|found| (found, "Example")));
-        }
-        self.poll_frame_reads(ui.ctx());
-        for example in examples {
-            match example {
-                Ok((found, label)) if !found.is_empty() => {
-                    ui.weak(format!("{label}: {}", found.join(", ")));
-                }
-                Ok(_) => {}
-                Err(error) => {
-                    ui.colored_label(ui.visuals().warn_fg_color, error);
-                }
-            }
-        }
-        if let Some(error) = &self.job_error {
-            ui.colored_label(ui.visuals().error_fg_color, error);
-        }
     }
+}
+
+fn tool_example(ui: &mut eframe::egui::Ui, example: Result<Vec<String>, String>, label: &str) {
+    let text = match example {
+        Ok(found) if !found.is_empty() => {
+            eframe::egui::RichText::new(format!("{label}: {}", found.join(", "))).weak()
+        }
+        Ok(_) => eframe::egui::RichText::new(" "),
+        Err(error) => eframe::egui::RichText::new(error).color(ui.visuals().warn_fg_color),
+    };
+    crate::appearance::status_line(ui, text);
 }

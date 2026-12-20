@@ -538,9 +538,8 @@ impl DesktopApp {
                     .clicked();
             });
         });
-        if let Some(status) = &self.browser.status {
-            ui.weak(status);
-        }
+        let status = self.browser.status.as_deref().unwrap_or(" ");
+        ui.add(egui::Label::new(egui::RichText::new(status).weak()).truncate());
         ui.separator();
         let open = self
             .folder

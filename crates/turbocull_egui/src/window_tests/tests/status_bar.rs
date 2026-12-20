@@ -1,5 +1,5 @@
-//! Status bar rows (owner decision 2026-10-19 (c), item 11): errors, then messages (each only
-//! while it has text), then positions, scan and selection, then the displayed photo.
+//! Status bar rows: errors and messages, then the folder and selection
+//! row, then the displayed photo.
 
 use super::paths::{debug_context, frame_with, scratch, stop_app, widgets};
 use super::*;
@@ -88,15 +88,21 @@ fn fullscreen_job_message_stays_below_the_auto_hiding_status_strip() {
 }
 
 #[test]
-fn status_rows_stack_errors_messages_folder_and_photo_and_show_only_with_text() {
+fn status_notices_and_jobs_only_take_space_when_visible() {
     let _preview_guard = PREVIEW_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     let context = debug_context();
     let mut app = DesktopApp::new(Default::default());
 
-    // No folder and no text: no row at all.
+    let panel = |id| {
+        eframe::egui::panel::PanelState::load(&context, eframe::egui::Id::new(id))
+            .map(|state| state.outer_rect)
+    };
+
     settle(&mut app, &context);
+    assert!(panel("status-bar").is_none());
+    assert!(panel("background-jobs").is_none());
     assert!(widgets(&context, "Clear selection").is_empty());
     assert!(widgets(&context, ERROR).is_empty());
 
@@ -107,8 +113,17 @@ fn status_rows_stack_errors_messages_folder_and_photo_and_show_only_with_text() 
     let error = one(&context, ERROR);
     let message = one(&context, MESSAGE);
     assert!(error.bottom() <= message.top(), "{error:?} {message:?}");
+    let notices = panel("status-bar").unwrap();
+    assert!(notices.height() < 3.0 * message.height(), "{notices:?}");
     assert!(widgets(&context, "Clear selection").is_empty());
     assert_eq!(app.status_messages(), vec![(ERROR, true), (MESSAGE, false)]);
+    app.convert_message = Some("JPEG conversion finished".into());
+    settle(&mut app, &context);
+    let result = one(&context, "JPEG conversion finished");
+    let jobs = panel("background-jobs").unwrap();
+    assert!(jobs.height() < 2.0 * result.height(), "{jobs:?}");
+    assert!(panel("status-bar").unwrap().bottom() <= jobs.top());
+    app.convert_message = None;
 
     // With a folder: the folder row below the messages, the photo row below the folder row.
     let root = scratch("status-rows");
@@ -143,6 +158,8 @@ fn status_rows_stack_errors_messages_folder_and_photo_and_show_only_with_text() 
     let photos = one(&context, &app.position_text(1));
     let name = one(&context, "🗁 photos");
     let target = one(&context, &app.edit_target_text());
+    let status = panel("status-bar").unwrap();
+    assert_eq!(status.bottom(), notices.bottom(), "no empty job strip");
     assert!(
         message.bottom() <= folder_row.top(),
         "{message:?} {folder_row:?}"
@@ -162,19 +179,22 @@ fn status_rows_stack_errors_messages_folder_and_photo_and_show_only_with_text() 
         "{folder_row:?} {target:?}"
     );
 
-    // Without an error the error row is gone; the bar shrinks from its top edge, so the
-    // message row keeps its place and nothing is drawn where the error was.
+    // Removing notices reclaims space above the folder and photo details.
     app.job_error = None;
     settle(&mut app, &context);
     assert!(widgets(&context, ERROR).is_empty());
-    assert_eq!(one(&context, MESSAGE), message);
-    // Without any text both rows are gone; the folder and photo rows stay.
+    one(&context, MESSAGE);
+    let one_notice = panel("status-bar").unwrap();
+    assert!(one_notice.top() > status.top());
     app.job_message = None;
     settle(&mut app, &context);
     assert!(widgets(&context, MESSAGE).is_empty());
     assert!(app.status_messages().is_empty());
-    one(&context, "Clear selection");
-    one(&context, &app.edit_target_text());
+    let no_notices = panel("status-bar").unwrap();
+    assert!(no_notices.top() > one_notice.top());
+    assert_eq!(no_notices.bottom(), status.bottom());
+    assert_eq!(one(&context, "Clear selection"), folder_row);
+    assert_eq!(one(&context, &app.edit_target_text()), target);
 
     stop_app(app);
     fs::remove_dir_all(&root).unwrap();

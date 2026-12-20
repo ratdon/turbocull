@@ -13,16 +13,9 @@ const XMP_TEXT_WIDTH: f32 = 32.5;
 impl DesktopApp {
     pub(crate) fn folder_header(&mut self, ui: &mut eframe::egui::Ui, act: &mut FrameActions) {
         ui.separator();
-        let row = ui.spacing().interact_size.y.max(
-            ui.text_style_height(&eframe::egui::TextStyle::Button)
-                + 2.0 * ui.spacing().button_padding.y,
-        );
-        let height = 2.0 * row + ui.spacing().item_spacing.y;
-        eframe::egui::ScrollArea::vertical()
-            .min_scrolled_height(height)
-            .max_height(height)
-            .auto_shrink([false, false])
-            .show(ui, |ui| self.folder_controls(ui, act));
+        crate::appearance::fixed_rows(ui, "folder-controls", 1, |ui| {
+            self.folder_controls(ui, act);
+        });
         self.poll_frame_reads(ui.ctx());
         self.xmp_confirm_window(ui.ctx(), act);
     }
@@ -33,12 +26,12 @@ impl DesktopApp {
         } else {
             ui.horizontal_wrapped(|ui| {
                 if let Some(path) = &self.scanning_path {
-                    folder_label(ui, path);
+                    activity_folder_label(ui, path);
                     ui.spinner();
                     ui.label("Scanning for supported photos");
                     act.cancel_scan = ui.button("Cancel Scan").clicked();
                 } else if let Some(path) = &self.syncing_path {
-                    folder_label(ui, path);
+                    activity_folder_label(ui, path);
                     ui.spinner();
                     ui.label("Updating the folder database");
                     act.cancel_sync = ui
@@ -333,6 +326,13 @@ impl DesktopApp {
             ui.label("Opening folder");
         }
     }
+}
+
+fn activity_folder_label(ui: &mut eframe::egui::Ui, path: &std::path::Path) {
+    ui.scope(|ui| {
+        ui.set_max_width(ui.available_width() / 2.0);
+        folder_label(ui, path);
+    });
 }
 
 pub(super) fn folder_label(ui: &mut eframe::egui::Ui, path: &std::path::Path) {

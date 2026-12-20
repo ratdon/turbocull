@@ -174,7 +174,14 @@ fn toolbar_dropdowns_filter_and_sort_and_the_status_bar_holds_photo_details() {
     }
     assert!(!app.review_panel_open());
     let select_all = widget(&context, "Select all matching");
-    assert!(select_all.bottom() > SCREEN[1] - 60.0, "{select_all:?}");
+    let status =
+        eframe::egui::panel::PanelState::load(&context, eframe::egui::Id::new("status-bar"))
+            .unwrap()
+            .outer_rect;
+    assert!(
+        status.contains_rect(select_all),
+        "{select_all:?} {status:?}"
+    );
     app.select_in_grid(photos[1].clone(), SelectMode::Toggle);
     frame_with(&mut app, &context, Vec::new());
     assert_eq!(app.selection.len(), 2);

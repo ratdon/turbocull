@@ -71,6 +71,20 @@ pub(super) fn pause_button(ui: &mut eframe::egui::Ui, token: &CancellationToken)
         .clicked()
 }
 
+/// Keep both columns of a conditional form row in place without drawing or enabling it.
+pub(super) fn empty_form_row(ui: &mut eframe::egui::Ui, label: &str) {
+    use eframe::egui;
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    let width = ui.fonts_mut(|fonts| {
+        fonts
+            .layout_no_wrap(label.to_owned(), font, egui::Color32::PLACEHOLDER)
+            .size()
+            .x
+    });
+    ui.allocate_space(egui::vec2(width, 0.0));
+    ui.allocate_space(egui::vec2(0.0, crate::appearance::control_row_height(ui)));
+}
+
 /// Sizes of the conversion and Tools windows' two scrolling panes, in points.
 pub(super) struct PaneLayout {
     pub(super) form: f32,
@@ -258,8 +272,10 @@ impl DesktopApp {
                             ui.label("Images");
                             ui.checkbox(&mut self.convert_selection_only, "Convert only selected images")
                                 .on_hover_text("Uses the selection in the grid, including selected JPEG and HEIF files in folders with RAW files.");
-                            ui.end_row();
+                        } else {
+                            empty_form_row(ui, "Images");
                         }
+                        ui.end_row();
                         ui.label("Target folder");
                         ui.horizontal(|ui| {
                             CONVERT_TARGET.field(ui, &mut form.root, field, recent);
@@ -284,15 +300,17 @@ impl DesktopApp {
                         if uses_sequence(&form.naming) || uses_sequence(&form.leaf) {
                             ui.label("Sequence start");
                             numeric::number(ui, CONVERT_SCOPE, "Sequence start", &mut form.sequence_start, 0..=999_999_999, "", Some(1));
-                            ui.end_row();
                         } else {
+                            empty_form_row(ui, "Sequence start");
                             numeric::forget(ui.ctx(), CONVERT_SCOPE, "Sequence start");
                         }
+                        ui.end_row();
                         ui.label("Size");
                         ui.checkbox(&mut form.full_resolution, "Full res")
                             .on_hover_text("Keep the full embedded preview or source image size and apply the JPEG quality below.");
                         ui.end_row();
                         if form.full_resolution {
+                            empty_form_row(ui, "");
                             numeric::forget(ui.ctx(), CONVERT_SCOPE, "Size");
                             numeric::forget(ui.ctx(), CONVERT_SCOPE, "Size percent");
                         } else {
@@ -323,8 +341,8 @@ impl DesktopApp {
                             })
                             .response
                             .on_hover_text(format!("Keeps the aspect ratio and never enlarges: smaller previews keep their size. Outputs are at most {MAX_MAX_EDGE} px on the longest edge."));
-                            ui.end_row();
                         }
+                        ui.end_row();
                         ui.label("JPEG quality");
                         numeric::number(ui, CONVERT_SCOPE, "JPEG quality", &mut form.quality, 1..=100, "", Some(DEFAULT_QUALITY));
                         ui.end_row();
@@ -332,19 +350,16 @@ impl DesktopApp {
                         crate::app::file_jobs::collision_policy_combo(ui, "convert-collisions", &mut form.policy, true);
                         ui.end_row();
                     });
+                    let example = match example {
+                        Ok(Some(example)) => eframe::egui::RichText::new(format!("Example: {example}")).weak(),
+                        Ok(None) => eframe::egui::RichText::new(" "),
+                        Err(error) => eframe::egui::RichText::new(error).color(ui.visuals().warn_fg_color),
+                    };
+                    crate::appearance::status_line(ui, example);
                     eframe::egui::CollapsingHeader::new("More options")
                         .id_salt("convert-options")
                         .default_open(form.timezone.enabled)
                         .show(ui, |ui| form.timezone.show(ui, capture_offset.as_deref()));
-                    match example {
-                        Ok(Some(example)) => {
-                            ui.weak(format!("Example: {example}"));
-                        }
-                        Ok(None) => {}
-                        Err(error) => {
-                            ui.colored_label(ui.visuals().warn_fg_color, error);
-                        }
-                    }
                     });
                     });
                     help_splitter(ui, "convert", &layout);
@@ -381,19 +396,21 @@ impl DesktopApp {
                             .clicked();
                         act.not_now = ui.button("Not Now").clicked();
                     });
-                    if !invalid.is_empty() {
-                        ui.colored_label(ui.visuals().warn_fg_color, format!("Correct these entries first: {}.", invalid.join(", ")));
-                    }
+                    crate::appearance::fixed_rows(ui, "convert-notices", 2, |ui| {
+                        if !invalid.is_empty() {
+                            ui.colored_label(ui.visuals().warn_fg_color, format!("Correct these entries first: {}.", invalid.join(", ")));
+                        }
+                        if queued {
+                            ui.weak("A conversion is queued for the folder scan.");
+                        } else if !ready {
+                            ui.weak("Open a folder or enter a source folder.");
+                        } else if selection_only && !has_selection {
+                            ui.weak("Select at least one image in the grid to convert.");
+                        } else if scanning && !other_source && !selection_only {
+                            ui.weak("Starts when the folder scan finishes.");
+                        }
+                    });
                     self.convert_invalid = invalid;
-                    if queued {
-                        ui.weak("A conversion is queued for the folder scan.");
-                    } else if !ready {
-                        ui.weak("Open a folder or enter a source folder.");
-                    } else if selection_only && !has_selection {
-                        ui.weak("Select at least one image in the grid to convert.");
-                    } else if scanning && !other_source && !selection_only {
-                        ui.weak("Starts when the folder scan finishes.");
-                    }
                 });
         act.not_now |= shown.close;
     }
@@ -653,7 +670,9 @@ impl DesktopApp {
                 let touch_running = self.settings.touch.enabled.then_some(running);
                 return self.layout.fullscreen_jobs(ui, touch_running, body);
             } else {
-                eframe::egui::Panel::bottom("background-jobs").show(ui, body);
+                eframe::egui::Panel::bottom("background-jobs").show(ui, |ui| {
+                    crate::appearance::compact_rows(ui, "job-rows", 2, body);
+                });
             }
         }
         None

@@ -235,7 +235,7 @@ impl DesktopApp {
                     dialog.section = Section::Culling;
                 }
                 ui.separator();
-                let height = crate::native_window::pane_height(ui, 29.0, 9.0);
+                let height = crate::native_window::pane_height(ui, 29.0, 11.0);
                 let section_list = crate::appearance::text_units(ui.ctx(), SECTION_LIST_WIDTH);
                 ui.horizontal_top(|ui| {
                     // A fixed row height: the vertical separator would otherwise fill the
@@ -283,9 +283,11 @@ impl DesktopApp {
                 });
                 dialog.invalid = numeric::problems(ui.ctx(), dialog.scope());
                 ui.separator();
-                if let Err(problem) = &check {
-                    ui.colored_label(ui.visuals().warn_fg_color, problem);
-                }
+                crate::appearance::status_line(
+                    ui,
+                    egui::RichText::new(check.as_ref().err().map_or(" ", String::as_str))
+                        .color(ui.visuals().warn_fg_color),
+                );
                 ui.horizontal(|ui| {
                     if ui
                         .add_enabled(check.is_ok(), egui::Button::new("Save"))
@@ -324,26 +326,28 @@ impl DesktopApp {
                         command = Some(SettingsCommand::LoadFromFile);
                     }
                 });
-                if let Some(path) = &dialog.replace_file {
-                    ui.horizontal(|ui| {
-                        ui.colored_label(
-                            ui.visuals().warn_fg_color,
-                            format!("{} already exists.", path.display()),
-                        );
-                        if ui.button("Replace It").clicked() {
-                            command = Some(SettingsCommand::ConfirmReplace);
-                        }
-                        if ui.button("Keep It").clicked() {
-                            command = Some(SettingsCommand::CancelReplace);
-                        }
-                    });
-                }
-                if let Some(error) = &dialog.error {
-                    ui.colored_label(ui.visuals().error_fg_color, error);
-                }
-                if let Some(message) = &dialog.message {
-                    ui.label(message);
-                }
+                crate::appearance::fixed_rows(ui, "settings-notices", 2, |ui| {
+                    if let Some(path) = &dialog.replace_file {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.colored_label(
+                                ui.visuals().warn_fg_color,
+                                format!("{} already exists.", path.display()),
+                            );
+                            if ui.button("Replace It").clicked() {
+                                command = Some(SettingsCommand::ConfirmReplace);
+                            }
+                            if ui.button("Keep It").clicked() {
+                                command = Some(SettingsCommand::CancelReplace);
+                            }
+                        });
+                    }
+                    if let Some(error) = &dialog.error {
+                        ui.colored_label(ui.visuals().error_fg_color, error);
+                    }
+                    if let Some(message) = &dialog.message {
+                        ui.label(message);
+                    }
+                });
             });
         if std::mem::take(&mut dialog.open_local_copies) {
             self.show_local_copies();

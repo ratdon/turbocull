@@ -325,8 +325,10 @@ impl DesktopApp {
                         ui.horizontal(|ui| {
                             PLAIN_TARGET.field(ui, &mut plain.target, field, recent);
                         });
-                        ui.end_row();
+                    } else {
+                        super::dialogs::empty_form_row(ui, "Target folder");
                     }
+                    ui.end_row();
                     if choice.renames() {
                         ui.label("File name");
                         template_field(
@@ -339,8 +341,10 @@ impl DesktopApp {
                             None,
                         )
                         .on_hover_text("Each file keeps its own extension; {name} keeps the current name. Same-name JPEGs and XMP sidecars get the matching new name.");
-                        ui.end_row();
+                    } else {
+                        super::dialogs::empty_form_row(ui, "File name");
                     }
+                    ui.end_row();
                     if choice.renames() && uses_sequence(&plain.form.template) {
                         ui.label("Sequence start");
                         numeric::number(
@@ -353,18 +357,12 @@ impl DesktopApp {
                             Some(1),
                         )
                         .on_hover_text("The first number {seq} gives; it counts up across the job");
-                        ui.end_row();
                     } else {
+                        super::dialogs::empty_form_row(ui, "Sequence start");
                         numeric::forget(ui.ctx(), NUMBER_SCOPE, "Sequence start");
                     }
+                    ui.end_row();
                 });
-                if choice.renames() {
-                    eframe::egui::CollapsingHeader::new("Placeholders")
-                        .id_salt("plain-placeholders")
-                        .show(ui, |ui| {
-                            template_help(ui, &mut plain.form.template, None, &mut false);
-                        });
-                }
                 ui.horizontal(|ui| {
                     act.start |= ui
                         .add_enabled(invalid.is_empty(), eframe::egui::Button::new("Start"))
@@ -373,8 +371,17 @@ impl DesktopApp {
                         .clicked();
                     act.close_dialog |= ui.button("Cancel").clicked();
                 });
-                if let Some(error) = &plain.error {
-                    ui.colored_label(ui.visuals().error_fg_color, error);
+                crate::appearance::status_line(
+                    ui,
+                    eframe::egui::RichText::new(plain.error.as_deref().unwrap_or(" "))
+                        .color(ui.visuals().error_fg_color),
+                );
+                if choice.renames() {
+                    eframe::egui::CollapsingHeader::new("Placeholders")
+                        .id_salt("plain-placeholders")
+                        .show(ui, |ui| {
+                            template_help(ui, &mut plain.form.template, None, &mut false);
+                        });
                 }
             });
         act.close_dialog |= shown.close;

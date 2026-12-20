@@ -394,7 +394,7 @@ impl DesktopApp {
 
     pub(super) fn status_strip(&self, ui: &mut egui::Ui, actions: &mut PreviewActions) {
         use turbocull_core::settings::status_bar::{StatusElement, StatusRow, StatusSide};
-        ui.horizontal_wrapped(|ui| {
+        let controls = ui.horizontal_wrapped(|ui| {
             actions.previous |= ui
                 .add_enabled(self.selected_photo.is_some(), egui::Button::new("<"))
                 .on_hover_text("Previous photo")
@@ -405,22 +405,6 @@ impl DesktopApp {
                 .clicked();
             let editable = self.displayed_editable();
             let shown = self.presented_photo.as_ref().map(|shown| &shown.photo);
-            if let Some(photo) = &self.selected_photo {
-                ui.strong(&photo.relative_path);
-                for element in self
-                    .settings
-                    .status_bar
-                    .shown(StatusRow::Folder, StatusSide::Left)
-                {
-                    if element == StatusElement::Position {
-                        if let Some(count) = self.grid.photo_count() {
-                            ui.weak(self.position_text(count));
-                        }
-                    } else if let Some(text) = self.group_position_text(element) {
-                        ui.weak(text);
-                    }
-                }
-            }
             ui.add_enabled_ui(editable, |ui| {
                 let rating = shown.map_or(0, |photo| photo.rating);
                 for value in 0..=5 {
@@ -454,24 +438,7 @@ impl DesktopApp {
                     actions.command = Some(command);
                 }
             }
-            if let Some(shown) = &self.presented_photo {
-                let size = self
-                    .inspection
-                    .as_ref()
-                    .filter(|image| image.key == preview_key(&shown.photo))
-                    .map_or(shown.texture.size(), |image| image.texture.size());
-                self.detail_status(ui, size);
-                if let Some(status) = self
-                    .displayed_texture()
-                    .and_then(|(id, _)| self.peaking_status(id))
-                {
-                    ui.weak(status).on_hover_text(ANALYSIS_NOTE);
-                }
-            } else if let Some(error) = &self.image_error {
-                ui.colored_label(ui.visuals().error_fg_color, error);
-            }
             ui.separator();
-            ui.weak(self.edit_target_text());
             if ui
                 .button("Exit Fullscreen")
                 .on_hover_text("Esc or F11")
@@ -479,6 +446,46 @@ impl DesktopApp {
             {
                 actions.command = Some(Command::ToggleFullscreen);
             }
+        });
+        ui.scope(|ui| {
+            ui.set_width(controls.response.rect.width());
+            crate::appearance::fixed_rows(ui, "fullscreen-status-details", 2, |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    if let Some(photo) = &self.selected_photo {
+                        ui.strong(&photo.relative_path);
+                        for element in self
+                            .settings
+                            .status_bar
+                            .shown(StatusRow::Folder, StatusSide::Left)
+                        {
+                            if element == StatusElement::Position {
+                                if let Some(count) = self.grid.photo_count() {
+                                    ui.weak(self.position_text(count));
+                                }
+                            } else if let Some(text) = self.group_position_text(element) {
+                                ui.weak(text);
+                            }
+                        }
+                    }
+                    if let Some(shown) = &self.presented_photo {
+                        let size = self
+                            .inspection
+                            .as_ref()
+                            .filter(|image| image.key == preview_key(&shown.photo))
+                            .map_or(shown.texture.size(), |image| image.texture.size());
+                        self.detail_status(ui, size);
+                        if let Some(status) = self
+                            .displayed_texture()
+                            .and_then(|(id, _)| self.peaking_status(id))
+                        {
+                            ui.weak(status).on_hover_text(ANALYSIS_NOTE);
+                        }
+                    } else if let Some(error) = &self.image_error {
+                        ui.colored_label(ui.visuals().error_fg_color, error);
+                    }
+                    ui.weak(self.edit_target_text());
+                });
+            });
         });
     }
 }

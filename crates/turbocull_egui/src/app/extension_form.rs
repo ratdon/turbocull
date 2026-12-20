@@ -57,9 +57,15 @@ impl ExtensionForm {
                 self.cleared = self.text.trim().is_empty();
             }
         });
-        if self.edited() {
-            ui.colored_label(ui.visuals().warn_fg_color, EXTENSION_CAUTION);
-        }
+        let caution = if self.edited() {
+            EXTENSION_CAUTION
+        } else {
+            " "
+        };
+        crate::appearance::status_line(
+            ui,
+            eframe::egui::RichText::new(caution).color(ui.visuals().warn_fg_color),
+        );
         ui.add_enabled_ui(false, |ui| {
             ui.horizontal_wrapped(|ui| {
                 ui.label("Convert to");
