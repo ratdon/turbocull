@@ -42,7 +42,7 @@ pub(crate) mod rotation;
 pub(crate) mod saved_state;
 pub(crate) mod scan;
 mod scan_copies;
-mod selection;
+pub(crate) mod selection;
 mod selection_controls;
 mod session;
 mod status_bar;

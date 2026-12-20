@@ -588,8 +588,10 @@ Real camera samples verify every claim; synthetic files test only the container 
 - **STK-06** The **Keep flag** (tag) is a persistent on/off flag per photo, independent of the 0-5 star rating. Changing one leaves the other unchanged. **Selection** is temporary UI state that names the targets of an action; it is not the Keep flag.
 - **STK-07** A group shows a horizontal header with a disclosure control (`+`/`-`), member count and selection state. A click on the header body selects/deselects the group. Clicking a collapsed cover selects the whole group. The disclosure control expands/collapses it in place without resetting the grid to the first row. Double-click on a collapsed group expands it.
   - Collapsed covers look stacked and show the highest rating and any Keep flag across all members, including filtered-out photos. **All** under the flag means every member is kept; **All** under the star means every member is rated, not necessarily equally. Expanded tiles show individual decisions and their zero-based position in the group.
+  - While disclosure relists the grid, retained rows keep their previous cover or individual appearance until replacement rows are ready.
   - Fullscreen navigation and its filmstrip follow every matching photo in sort order without changing saved collapse states. The strip keeps its width even when only one thumbnail is available.
 - **STK-08** `0`-`5` and `.` apply to the current selection. A selected group affects all members, expanded or collapsed. An individually selected photo affects only that photo. No Shift modifier. Show whole-group scope and mixed ratings/tags, also when filters hide some members.
+  - Confirm a whole-group rating edit (including setting 0) only if the group has mixed ratings. Confirm a whole-group Keep toggle only if the group has both kept and unkept members. Check only the edited field, including on filtered-out members; cancelling leaves all decisions unchanged. Clearing a group decision is not undo.
   - Resolve selected group summaries and members in bounded requests, without capping how many groups can be selected.
 - **STK-09** **Bulk tagging (`.`):** if any selected photo is unflagged, flag all. If all are flagged, clear all. Never invert each flag independently. Ratings stay unchanged.
 - **STK-10** **Bulk rating (`0`-`5`):** set every selected photo to that rating, replacing mixed ratings. `0` clears stars. Keep flags stay unchanged.
@@ -967,7 +969,7 @@ CREATE INDEX IF NOT EXISTS idx_photos_capture ON photos(capture_time, capture_su
 
 **Conflict rules**
 
-- **XMP-23** **Import:** a sidecar with no marker wins. With a marker, the later `turbocull:updated_at` wins, and a tie goes to the sidecar. **Rebuild** also prefers a sidecar with extra fields regardless of marker age. These rules do not detect every external edit.
+- **XMP-23** **Import:** a sidecar with no marker wins. When a photo has only fresh scan defaults, its creation timestamp does not compete with the sidecar. Otherwise, with a marker, the later timestamp wins, and a tie goes to the sidecar. **Rebuild** also prefers a sidecar with extra fields regardless of marker age. These rules do not detect every external edit.
 - **XMP-24** **Export:** write the database rating, Keep flag and `updated_at`, subject to XMP-21. Preserve unrelated fields.
 
 **Rebuild Database From XMP** (in the XMP menu, with a confirmation showing the backup location)
@@ -986,10 +988,11 @@ CREATE INDEX IF NOT EXISTS idx_photos_capture ON photos(capture_time, capture_su
 Purge XMP is a required operation.
 
 - **XMP-32** **Delete** a sidecar only when all are true: TurboCull has a trustworthy record that it created the file; its current bytes equal the last eligible contents TurboCull wrote; it holds nothing but the three TurboCull fields.
-- **XMP-33** If a sidecar is not eligible for deletion but contains an unambiguous TurboCull marker, remove only that marker when safe. Keep the rest of the file byte for byte. A digest mismatch against a previously eligible write revokes eligibility and leaves the file untouched on that run.
+- **XMP-33** If a sidecar has a database record but is not eligible for deletion and contains an unambiguous TurboCull marker, remove only that marker when safe. Keep the rest of the file byte for byte. A digest mismatch against a previously eligible write revokes eligibility and leaves the file untouched on that run.
 - **XMP-34** A sidecar with no marker has nothing of TurboCull's to remove; report it as kept.
 - **XMP-35** Store the sidecar locator, creation ownership, purge eligibility and last-written content digest in the database. A `CreatorTool` label alone is not proof of ownership.
-- **XMP-36** Never delete pre-existing sidecars, files modified by another tool, unknown sidecars, or sidecars without ownership records after a database rebuild. Preserve and report them.
+- **XMP-36** Never delete pre-existing sidecars or files modified by another tool. Leave sidecars without database ownership records byte-for-byte unchanged, even if they still carry a TurboCull marker, and report why.
+  - Starting with a new database loses the proof needed for deletion. Re-exporting over existing sidecars does not restore that proof. A purge that strips a marker without deleting the file reports that the sidecar was kept.
 - **XMP-37** Before an export updates an owned sidecar, compare it with the recorded digest. External changes revoke purge eligibility. A later rating update never makes preserved third-party metadata eligible for deletion.
 - **XMP-38** Read and check candidates in a bounded background job with progress and cancellation. Revalidate immediately before removal. This costs I/O, especially on cards; no zero-cost claim. Advisory locks cannot prevent every external race.
 - **XMP-39** Managed transfers carry ownership only with verified database/sidecar state. An uncertain merge never upgrades ownership or restores revoked eligibility.

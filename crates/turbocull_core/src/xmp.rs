@@ -100,16 +100,17 @@ impl SidecarMarker {
     }
 }
 
-/// Under XMP-23, ties and unmarked sidecars win. Rebuild also trusts older sidecars
-/// that contain properties written by another tool.
+/// Under XMP-23, ties and unmarked sidecars win, as do sidecars without a database decision
+/// to compete with. Rebuild also trusts older sidecars that contain another tool's properties.
 pub fn sidecar_decision_wins(
     text: &str,
-    database_updated_at: u64,
+    database_updated_at: Option<u64>,
     rebuild: bool,
 ) -> Result<bool, XmpError> {
     Ok(read_marker(text)?
         .value()
-        .is_none_or(|stamp| stamp >= database_updated_at)
+        .zip(database_updated_at)
+        .is_none_or(|(sidecar, database)| sidecar >= database)
         || (rebuild && has_extra_fields(text)))
 }
 

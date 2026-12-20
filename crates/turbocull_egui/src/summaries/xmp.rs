@@ -35,10 +35,13 @@ pub fn xmp_export_summary(report: XmpExportReport) -> (String, Vec<String>) {
 /// XMP purge summary.
 pub fn xmp_purge_summary(report: XmpPurgeReport) -> (String, Vec<String>) {
     let mut message = format!(
-        "Purge XMP removed {} sidecar(s) TurboCull created and stripped the TurboCull marker from {} other sidecar(s). Database decisions are unchanged.",
+        "Purge XMP deleted {} sidecar(s) with verified ownership and kept {} after removing only their TurboCull marker. Database decisions are unchanged.",
         report.removed.len(),
         report.markers_removed.len(),
     );
+    if !report.markers_removed.is_empty() {
+        message.push_str(" Deletion requires an eligible ownership record in this database and unchanged file contents.");
+    }
     if report.cancelled {
         message.push_str(" Cancelled.");
     }

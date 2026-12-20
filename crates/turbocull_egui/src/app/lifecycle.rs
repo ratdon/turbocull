@@ -141,6 +141,7 @@ impl DesktopApp {
     pub(crate) fn release_folder(&mut self) -> Option<String> {
         self.detach_job();
         self.scan_copies = None;
+        self.group_decision_prompt = None;
         let folder = self.folder.take()?;
         self.page_load.commit = None;
         // The questions of a job that continues on a closed folder stay (TASK_138).

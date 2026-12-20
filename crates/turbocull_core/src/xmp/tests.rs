@@ -128,14 +128,14 @@ fn an_absent_marker_is_what_another_tools_sidecar_looks_like() {
 #[test]
 fn a_tied_sidecar_wins_import_but_an_older_one_needs_external_fields_and_rebuild() {
     let older = new_sidecar(1, false, 5);
-    assert_eq!(sidecar_decision_wins(&older, 5, false), Ok(true));
-    assert_eq!(sidecar_decision_wins(&older, 6, true), Ok(false));
+    assert_eq!(sidecar_decision_wins(&older, Some(5), false), Ok(true));
+    assert_eq!(sidecar_decision_wins(&older, Some(6), true), Ok(false));
     let external = older.replace(
         "xmp:Rating=\"1\"",
         "xmp:Rating=\"1\" xmp:CreatorTool=\"External editor\"",
     );
-    assert_eq!(sidecar_decision_wins(&external, 6, false), Ok(false));
-    assert_eq!(sidecar_decision_wins(&external, 6, true), Ok(true));
+    assert_eq!(sidecar_decision_wins(&external, Some(6), false), Ok(false));
+    assert_eq!(sidecar_decision_wins(&external, Some(6), true), Ok(true));
 }
 
 #[test]

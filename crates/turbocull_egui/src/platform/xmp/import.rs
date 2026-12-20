@@ -8,10 +8,9 @@ impl FolderSession {
     /// Removes TurboCull's mark from the targets' sidecars (design Sections 11.2-11.3).
     ///
     /// A sidecar TurboCull created that still holds nothing but the rating, pick flag and
-    /// marker it wrote is deleted. Anything else keeps its file and loses **only** the
-    /// `turbocull:updated_at` marker: another application may own the rating, and TurboCull
-    /// cannot tell. Every other sidecar is kept and reported. Ratings in TurboCull are
-    /// unchanged either way.
+    /// marker it wrote is deleted. Without a database record the entire sidecar is kept.
+    /// Other tracked sidecars lose only the `turbocull:updated_at` marker when safe.
+    /// Ratings in TurboCull are unchanged either way.
     pub fn purge_xmp(
         &mut self,
         targets: &[PhotoRecordKey],
@@ -88,7 +87,6 @@ impl FolderSession {
                 report.removed.push(name);
                 continue;
             }
-            // Not ours to delete: strip the marker and leave every other field alone.
             let text = match xmp::sidecar_text(&bytes) {
                 Ok(text) => text,
                 Err(error) => {
@@ -96,13 +94,22 @@ impl FolderSession {
                     continue;
                 }
             };
+            let Some(record) = record else {
+                let reason = match xmp::read_marker(text) {
+                    Ok(_) => "no ownership record in this database; sidecar left unchanged".into(),
+                    Err(error) => xmp_error_text(&error),
+                };
+                report.kept.push((name, reason));
+                continue;
+            };
+            // Tracked but not ours to delete: strip the marker and leave every other field alone.
             let stripped = match xmp::without_marker(text) {
                 Ok(Some(stripped)) => stripped,
                 Ok(None) => {
-                    let reason = if record.is_some() {
-                        "not created by TurboCull"
+                    let reason = if record.created_by_turbocull {
+                        "no longer eligible for deletion and no TurboCull marker"
                     } else {
-                        "no TurboCull marker"
+                        "pre-existing sidecar with no TurboCull marker"
                     };
                     report.kept.push((name, reason.into()));
                     continue;
@@ -137,7 +144,7 @@ impl FolderSession {
     }
 
     /// Imports valid ratings and Keep flags as one decision transaction. Sidecars and photos
-    /// are never written. A sidecar with no marker or one at least as new as the database wins.
+    /// are never written. Fresh scan defaults do not compete with sidecar decisions.
     pub fn import_decisions_from_xmp(
         &mut self,
         targets: &[PhotoRecordKey],
@@ -217,7 +224,9 @@ impl FolderSession {
                 let text = xmp::sidecar_text(&bytes).map_err(|error| xmp_error_text(&error))?;
                 let rating = xmp::read_rating(text).map_err(|error| xmp_error_text(&error))?;
                 let keep = xmp::read_keep(text).map_err(|error| xmp_error_text(&error))?;
-                let wins = xmp::sidecar_decision_wins(text, current.updated_at, rebuild)
+                let database_updated_at =
+                    (!current.unedited_observation).then_some(current.updated_at);
+                let wins = xmp::sidecar_decision_wins(text, database_updated_at, rebuild)
                     .map_err(|error| xmp_error_text(&error))?;
                 Ok((rating, keep, wins))
             });

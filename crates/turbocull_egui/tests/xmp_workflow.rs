@@ -13,6 +13,7 @@ use turbocull_core::xmp::{SidecarRating, read_rating};
 use turbocull_egui::platform::transfer::TransferOptions;
 use turbocull_egui::platform::xmp::{XmpExportReport, XmpPurgeReport};
 use turbocull_egui::platform::{FolderSession, FolderSessionError, LocalStateAccess};
+use turbocull_egui::summaries::xmp_purge_summary;
 
 static NEXT_DIRECTORY: AtomicU64 = AtomicU64::new(0);
 
@@ -83,7 +84,19 @@ const LIGHTROOM: &str = "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\" x:xmptk=\"Adobe X
 
 /// Opens `names` (synthetic ARWs, one second apart) and rates them in order.
 fn rated_folder(scratch: &Scratch, photos: &[(&str, u8)]) -> (FolderSession, Vec<PhotoRecordKey>) {
-    for (index, (name, _)) in photos.iter().enumerate() {
+    let (mut session, keys) = scanned_folder(scratch, photos.iter().map(|(name, _)| *name));
+    for (name, rating) in photos {
+        let key = keys.iter().find(|key| key.relative_path == *name).unwrap();
+        rate(&mut session, key, *rating);
+    }
+    (session, keys)
+}
+
+fn scanned_folder<'a>(
+    scratch: &Scratch,
+    names: impl IntoIterator<Item = &'a str>,
+) -> (FolderSession, Vec<PhotoRecordKey>) {
+    for (index, name) in names.into_iter().enumerate() {
         fs::write(scratch.folder().join(name), arw(index as u8 + 1)).unwrap();
     }
     let mut session = FolderSession::open_in(&scratch.folder(), &scratch.locks()).unwrap();
@@ -102,10 +115,6 @@ fn rated_folder(scratch: &Scratch, photos: &[(&str, u8)]) -> (FolderSession, Vec
             relative_path: photo.relative_path,
         })
         .collect();
-    for (name, rating) in photos {
-        let key = keys.iter().find(|key| key.relative_path == *name).unwrap();
-        rate(&mut session, key, *rating);
-    }
     (session, keys)
 }
 
@@ -256,14 +265,10 @@ fn export_writes_only_ratings_and_purge_removes_only_untouched_owned_sidecars() 
         |(name, reason)| name == "G.xmp" && reason.contains("changed since TurboCull wrote it")
     ));
     let report = purge(&mut session, &keys[3..4]);
-    // Second purge: eligibility already revoked, LIGHTROOM has no marker to strip,
-    // so it goes to kept with "not created by TurboCull".
-    assert!(
-        report
-            .kept
-            .iter()
-            .any(|(name, reason)| name == "G.xmp" && reason.contains("not created by TurboCull"))
-    );
+    // Second purge: TurboCull still knows it created the file, but eligibility is revoked.
+    assert!(report.kept.iter().any(
+        |(name, reason)| name == "G.xmp" && reason.contains("no longer eligible for deletion")
+    ));
 
     // Ownership records travel in the folder database.
     session
@@ -318,10 +323,9 @@ fn a_renamed_photo_takes_its_sidecar_but_not_its_purge_eligibility() {
 
     let report = purge(&mut session, &renamed);
     assert_eq!(report.removed, ["B.xmp"]);
-    // The renamed sidecar trip_A.xmp has a TurboCull marker but no database record
-    // with created_by_turbocull=true (rename doesn't copy sidecar records), so
-    // purge strips the marker and keeps the file in markers_removed.
-    assert!(report.markers_removed.contains(&"trip_A.xmp".to_owned()));
+    // Rename does not carry the ownership record to the new name.
+    assert!(report.markers_removed.is_empty());
+    assert_eq!(report.kept[0].0, "trip_A.xmp");
     assert!(folder.join("trip_A.xmp").exists());
 
     // Cancelling stops before the next photo; a finished sidecar is kept.
@@ -398,11 +402,9 @@ fn a_moved_sidecar_is_never_purgeable_on_either_side() {
         .collect();
     let report = purge(&mut destination, &moved);
     assert!(report.removed.is_empty());
-    // The moved sidecar A.xmp at destination has a TurboCull marker but the
-    // destination database record doesn't have created_by_turbocull=true (move
-    // copies the file but doesn't mark it as TurboCull-created at destination),
-    // so purge strips the marker and keeps the file in markers_removed.
-    assert!(report.markers_removed.contains(&"A.xmp".to_owned()));
+    // The destination database does not inherit ownership.
+    assert!(report.markers_removed.is_empty());
+    assert_eq!(report.kept[0].0, "A.xmp");
     // A sidecar that reappears at the source's old name is not purged either.
     fs::write(folder.join("A.ARW"), arw(1)).unwrap();
     fs::copy(destination_folder.join("A.xmp"), folder.join("A.xmp")).unwrap();
@@ -411,16 +413,34 @@ fn a_moved_sidecar_is_never_purgeable_on_either_side() {
         .unwrap();
     let report = purge(&mut session, &keys);
     assert_eq!(report.removed, ["B.xmp"]);
-    // The copied A.xmp at source has NO marker (it was stripped at destination
-    // during the first purge), and no database record (original was removed
-    // during move, new photo discovered). Purge keeps it with "not created by
-    // TurboCull" in kept.
-    assert!(
-        report
-            .kept
-            .iter()
-            .any(|(name, reason)| name == "A.xmp" && reason.contains("not created by TurboCull"))
-    );
+    // The source still has a record with revoked eligibility, so only the marker is removed.
+    assert_eq!(report.markers_removed, ["A.xmp"]);
+}
+
+#[test]
+fn purge_keeps_a_sidecar_byte_for_byte_when_ownership_is_missing() {
+    let scratch = Scratch::new();
+    let (mut session, keys) = scanned_folder(&scratch, ["A.ARW"]);
+    // A sidecar from an earlier database still carries the marker, but not proof of creation.
+    let path = scratch.folder().join("A.xmp");
+    let original = turbocull_core::xmp::new_sidecar(4, true, 1);
+    fs::write(&path, &original).unwrap();
+    let rebuilt = session
+        .rebuild_database_from_xmp(&keys, &CancellationToken::default(), |_| {})
+        .unwrap();
+    assert_eq!(rebuilt.decisions.imported, ["A.ARW"]);
+    let without_marker = turbocull_core::xmp::without_marker(&original)
+        .unwrap()
+        .unwrap();
+    for text in [&original, &without_marker] {
+        fs::write(&path, text).unwrap();
+        let report = purge(&mut session, &keys);
+        assert!(report.removed.is_empty() && report.markers_removed.is_empty());
+        assert_eq!(report.kept[0].0, "A.xmp");
+        let (summary, _) = xmp_purge_summary(report);
+        assert!(summary.contains("no ownership record in this database; sidecar left unchanged"));
+        assert_eq!(&fs::read_to_string(&path).unwrap(), text);
+    }
 }
 
 #[test]
@@ -540,6 +560,40 @@ fn import_applies_valid_sidecar_fields_independently_after_the_whole_read() {
         .open_local_database(SqliteDurability::Full, LocalStateAccess::Open)
         .unwrap();
     assert_eq!(ratings(&reopened), expected);
+}
+
+#[test]
+fn import_and_rebuild_restore_older_sidecars_without_overwriting_a_deliberate_clear() {
+    let scratch = Scratch::new();
+    let (mut session, keys) = scanned_folder(&scratch, ["A.ARW", "B.ARW", "C.ARW"]);
+    for name in ["A.xmp", "B.xmp", "C.xmp"] {
+        fs::write(
+            scratch.folder().join(name),
+            turbocull_core::xmp::new_sidecar(4, true, 1),
+        )
+        .unwrap();
+    }
+    rate(&mut session, &keys[2], 2);
+    rate(&mut session, &keys[2], 0);
+
+    let cancellation = CancellationToken::default();
+    let imported = session
+        .import_decisions_from_xmp(&[keys[0].clone(), keys[2].clone()], &cancellation, |_| {})
+        .unwrap();
+    assert_eq!(imported.imported, ["A.ARW"]);
+    assert_eq!(imported.older, ["C.ARW"]);
+    let rebuilt = session
+        .rebuild_database_from_xmp(&keys[1..], &cancellation, |_| {})
+        .unwrap();
+    assert_eq!(rebuilt.decisions.imported, ["B.ARW"]);
+    assert_eq!(rebuilt.decisions.older, ["C.ARW"]);
+    let decisions: Vec<_> = session
+        .selected_photo_states(&keys)
+        .unwrap()
+        .into_iter()
+        .map(|state| (state.rating, state.tagged))
+        .collect();
+    assert_eq!(decisions, [(4, true), (4, true), (0, false)]);
 }
 
 #[test]

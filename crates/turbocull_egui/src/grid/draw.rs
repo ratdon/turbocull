@@ -153,7 +153,17 @@ impl DesktopApp {
                                             ui.disable();
                                             ui.set_opacity(opacity);
                                         }
-                                        self.grid_tile(ui, photo, tile, &mut actions);
+                                        let cover = match (&self.grid.scan_rows, drawing_previous) {
+                                            (Some(previous), true) => {
+                                                previous.covers.contains(&photo.relative_path)
+                                            }
+                                            _ => self
+                                                .grid
+                                                .positions
+                                                .covers
+                                                .contains_key(&photo.relative_path),
+                                        };
+                                        self.grid_tile(ui, photo, cover, tile, &mut actions);
                                     }
                                     None => {
                                         ui.add_sized(tile, egui::Label::new("..."));
@@ -474,6 +484,7 @@ impl DesktopApp {
         &self,
         ui: &mut egui::Ui,
         photo: &ReviewablePhoto,
+        cover: bool,
         tile: [f32; 2],
         actions: &mut GridActions,
     ) {
@@ -488,7 +499,7 @@ impl DesktopApp {
                 return;
             };
             ui.horizontal(|ui| {
-                let collapsed = group.collapsed;
+                let collapsed = cover;
                 if ui
                     .small_button(if collapsed { "+" } else { "-" })
                     .on_hover_text(if collapsed { "Expand group" } else { "Collapse group" })
@@ -518,7 +529,7 @@ impl DesktopApp {
         });
         let key = preview_key(photo);
         let texture = self.grid.textures.get(&key);
-        let collapsed = group.filter(|group| group.collapsed);
+        let collapsed = group.filter(|_| cover);
         let backing = collapsed.map(|_| ui.painter().add(egui::Shape::Noop));
         let is_displayed = self
             .selected_photo
@@ -642,7 +653,7 @@ impl DesktopApp {
             actions.select = Some((photo.clone(), mode));
         }
         if response.double_clicked()
-            && let Some(group) = group.filter(|group| group.collapsed)
+            && let Some(group) = collapsed
         {
             actions.group_collapse = Some((group.id.clone(), false));
         }

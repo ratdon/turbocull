@@ -387,7 +387,35 @@ fn groups_are_made_collapsed_selected_and_edited_whole_from_the_window() {
     app.refresh_group_summaries();
     assert_eq!(app.selected_groups, BTreeSet::from([burst.clone()]));
     assert_eq!(app.group_summaries[&burst].members.found, 3);
+    let child = app
+        .folder
+        .as_ref()
+        .unwrap()
+        .reviewable_root_photos(None)
+        .unwrap()[1]
+        .clone();
+    app.clear_selection();
+    app.toggle_selection(&child);
+    app.edit_selection(BulkEdit::Rating(4));
+    app.select_in_grid(cover.clone(), grid::SelectMode::Only);
+
+    // Ratings do not block a Keep edit, and uniform Keep flags do not prompt.
     app.edit_selection(BulkEdit::ToggleKeep);
+    assert!(app.group_decision_prompt.is_none());
+    assert_eq!(app.group_summaries[&burst].members.tagged, 3);
+    app.edit_selection(BulkEdit::ToggleKeep);
+    assert!(app.group_decision_prompt.is_none());
+    assert_eq!(app.group_summaries[&burst].members.tagged, 0);
+    app.clear_selection();
+    app.toggle_selection(&child);
+    app.edit_selection(BulkEdit::ToggleKeep);
+    app.select_in_grid(cover.clone(), grid::SelectMode::Only);
+    app.edit_selection(BulkEdit::ToggleKeep);
+    assert!(app.group_decision_prompt.is_some());
+    app.resolve_group_decision(false);
+    assert_eq!(app.group_summaries[&burst].members.tagged, 1);
+    app.edit_selection(BulkEdit::ToggleKeep);
+    app.resolve_group_decision(true);
     assert_eq!(app.group_summaries[&burst].members.tagged, 3);
     let saved = app
         .folder
@@ -401,17 +429,62 @@ fn groups_are_made_collapsed_selected_and_edited_whole_from_the_window() {
     app.select_in_grid(cover, grid::SelectMode::Only);
 
     // A whole-group edit reaches members the filter hides.
-    let four = PhotoView {
+    let five = PhotoView {
         filter: turbocull_core::review::PhotoFilter {
-            rating: Some(RatingRange::exactly(4).unwrap()),
+            rating: Some(RatingRange::exactly(5).unwrap()),
             ..Default::default()
         },
         ..app.photo_view
     };
-    app.apply_view(four);
+    app.apply_view(five);
     assert!(app.selected_groups.contains(&burst));
     assert!(app.photo_page.is_empty());
+    // The already-rated child is hidden and already has the requested rating.
     app.edit_selection(BulkEdit::Rating(4));
+    assert!(app.group_decision_prompt.is_some());
+    let mut frame = eframe::Frame::_new_kittest();
+    let mut output = context.run_ui(
+        eframe::egui::RawInput {
+            events: vec![eframe::egui::Event::Key {
+                key: eframe::egui::Key::Escape,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: Default::default(),
+            }],
+            ..Default::default()
+        },
+        |ui| eframe::App::ui(&mut app, ui, &mut frame),
+    );
+    output.textures_delta.clear();
+    assert!(app.group_decision_prompt.is_none());
+    assert!(app.selected_groups.contains(&burst));
+    assert_eq!(app.group_summaries[&burst].members.rating_counts[4], 1);
+    app.edit_selection(BulkEdit::Rating(0));
+    assert!(app.group_decision_prompt.is_some());
+    app.resolve_group_decision(false);
+    assert_eq!(app.group_summaries[&burst].members.rating_counts[4], 1);
+    app.edit_selection(BulkEdit::Rating(4));
+    app.resolve_group_decision(true);
+    assert_eq!(
+        app.group_summaries[&burst].members.uniform_rating(),
+        Some(4)
+    );
+    app.edit_selection(BulkEdit::Rating(3));
+    assert!(app.group_decision_prompt.is_none());
+    assert_eq!(
+        app.group_summaries[&burst].members.uniform_rating(),
+        Some(3)
+    );
+    app.edit_selection(BulkEdit::Rating(0));
+    assert!(app.group_decision_prompt.is_none());
+    assert_eq!(
+        app.group_summaries[&burst].members.uniform_rating(),
+        Some(0)
+    );
+    // Keep flags alone do not block a rating edit.
+    app.edit_selection(BulkEdit::Rating(4));
+    assert!(app.group_decision_prompt.is_none());
     assert!(app.selection_error.is_none(), "{:?}", app.selection_error);
     assert_eq!(
         app.group_summaries[&burst].members.uniform_rating(),
@@ -433,7 +506,6 @@ fn groups_are_made_collapsed_selected_and_edited_whole_from_the_window() {
         app.grid.group_position(&app.photo_page[2]),
         Some((2, 3, 1, 1))
     );
-    let mut frame = eframe::Frame::_new_kittest();
     let mut output = context.run_ui(Default::default(), |ui| {
         eframe::App::ui(&mut app, ui, &mut frame);
     });

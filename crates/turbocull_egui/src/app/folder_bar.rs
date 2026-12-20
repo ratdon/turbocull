@@ -240,7 +240,7 @@ impl DesktopApp {
                 XmpAction::Purge,
                 Command::PurgeXmp,
                 "Purge XMP",
-                "Deletes only proven TurboCull-owned, unchanged sidecars. May remove just the TurboCull marker from other sidecars. Database decisions do not change.",
+                "Deletes only verified, unchanged TurboCull sidecars. May remove the marker from other tracked sidecars. Sidecars with no database record and database decisions are unchanged.",
             ),
             (
                 XmpAction::Rebuild,
@@ -270,7 +270,7 @@ impl DesktopApp {
         let count = targets.len();
         let text = match action {
             XmpAction::Purge => format!(
-                "Purge XMP for {count} photo(s)? Only proven TurboCull-owned, unchanged sidecars are deleted. Other sidecars are kept; where safe, only the TurboCull marker is removed."
+                "Purge XMP for {count} photo(s)? Sidecars with no record in this database are left unchanged. Verified, unchanged TurboCull sidecars are deleted. Other tracked sidecars may lose only the TurboCull marker."
             ),
             XmpAction::Export => {
                 format!("Export star ratings and Keep flags for {count} photo(s) to XMP sidecars?")
@@ -279,7 +279,7 @@ impl DesktopApp {
                 "Import star ratings and Keep flags for {count} photo(s)? Missing or unsupported values leave the corresponding field unchanged. Older TurboCull sidecars do not override newer decisions. Groups do not change."
             ),
             XmpAction::Rebuild => format!(
-                "Restore ratings and Keep flags from XMP for {count} photo(s)? A backup of {} is created first. A sidecar with extra fields wins; otherwise the latest wins. Missing or unsupported values leave the corresponding field unchanged.",
+                "Restore ratings and Keep flags from XMP for {count} photo(s)? A backup of {} is created first. Sidecars override fresh scan defaults. Newer edits are kept unless the sidecar has no marker or has extra fields. Missing or unsupported values leave the corresponding field unchanged.",
                 if self.direct_mode() {
                     "the folder database (.turbocull.db.backup-<time> in this folder)"
                 } else {

@@ -120,8 +120,16 @@ pub struct SelectedPhotoState {
     pub key: PhotoRecordKey,
     pub rating: u8,
     pub tagged: bool,
-    /// Microsecond edit stamp, the value a sidecar's TurboCull marker is compared against.
+    pub created_at: i64,
+    /// Microsecond stamp written on first observation and advanced by edits.
     pub updated_at: i64,
+}
+
+impl SelectedPhotoState {
+    /// Fresh scan defaults are not an edit and must not block restoration from XMP.
+    pub fn is_unedited_observation(&self) -> bool {
+        self.rating == 0 && !self.tagged && self.created_at == self.updated_at
+    }
 }
 
 /// A grid index entry, including matching children hidden by a collapsed stack.

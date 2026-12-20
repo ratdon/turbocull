@@ -169,12 +169,14 @@ Three steps to your first cull:
 2. Open **Help > Getting Started** for a tour of browsing, rating and marking photos Keep. It shows your current keyboard shortcuts.
 3. Clear any selection before rating just the displayed photo. Otherwise, a rating applies to every selected photo.
 
-> [!WARNING]
+> [!CAUTION]
 > **Never overwrite `.turbocull.db`.** Do not delete it or its renamed copies by hand. These files can hold star ratings and **Keep** marks that are not saved anywhere else. Copying only the photos can leave those decisions behind.
 >
 > Prefer **Tools > Copy** or **Tools > Move** in TurboCull to carry decisions with the photos. If you use Finder, File Explorer, or another file manager, close TurboCull in both folders first. If both folders contain `.turbocull.db`, choose **Keep Both** or **Rename**, not **Replace**. If neither option is available, skip the overwrite and copy the incoming database under a separate, unused name such as `.turbocull (1).db`, leaving the destination's `.turbocull.db` untouched. If a database still has a `-wal` file, use TurboCull's tools instead of copying the database by hand.
 >
 > A complete scan of the writable destination folder can merge decisions from recognised copies for verified matching photos. Review the report before choosing **Delete renamed databases**, if offered. **Cancel** keeps the copies without undoing the merge. See the [usage notes](docs/contribute.md#for-users) for conflicts and missing photos.
+>
+> **Clearing a group decision is not undo.** Whole-group edits apply even to members hidden by filters. TurboCull asks before setting or clearing mixed ratings, or toggling Keep in a group with both kept and unkept photos. No confirmation is needed when every member shares the same value for the field being edited.
 
 See the [usage notes](docs/contribute.md#for-users) for saved data and troubleshooting.
 

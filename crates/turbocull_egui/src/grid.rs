@@ -67,6 +67,7 @@ struct ScanRows {
     count: usize,
     start: usize,
     records: Vec<ReviewablePhoto>,
+    covers: HashSet<String>,
 }
 
 impl ScanRows {
@@ -242,6 +243,12 @@ impl GridState {
             (!self.records.is_empty()).then(|| ScanRows {
                 count,
                 start: self.start,
+                covers: self
+                    .records
+                    .iter()
+                    .filter(|photo| self.positions.covers.contains_key(&photo.relative_path))
+                    .map(|photo| photo.relative_path.clone())
+                    .collect(),
                 records: std::mem::take(&mut self.records),
             })
         });

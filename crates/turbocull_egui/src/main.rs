@@ -200,6 +200,7 @@ struct DesktopApp {
     /// Whole groups selected (design Section 7.2); unlike record selection, a filter change
     /// never drops them, and actions reach members the filter hides.
     selected_groups: BTreeSet<String>,
+    group_decision_prompt: Option<app::selection::GroupDecisionPrompt>,
     /// Summaries of the groups on this page and the selected groups.
     group_summaries: HashMap<String, StackSummary>,
     /// Capture-time gap in milliseconds for Group Bursts; empty until chosen.
@@ -549,6 +550,7 @@ impl DesktopApp {
             tool_dialog: None,
             tool_help_adds_to_folder: false,
             selected_groups: BTreeSet::new(),
+            group_decision_prompt: None,
             group_summaries: HashMap::new(),
             group_gap,
             selection_summary: SelectionSummary::default(),

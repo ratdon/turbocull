@@ -160,8 +160,19 @@ fn disclosure_keeps_the_scrolled_rows_beyond_the_first_index_page() {
     let _preview_guard = PREVIEW_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let (root, owner) = grid_folder_with_count(610);
-    let context = eframe::egui::Context::default();
+    let (root, mut owner) = grid_folder_with_count(610);
+    let child = owner
+        .reviewable_root_photo_range(&PhotoView::default(), 561, 1)
+        .unwrap()
+        .remove(0);
+    let locator = RelativeLocator::new(vec![child.relative_path]).unwrap();
+    owner
+        .edit_photo(&child.metadata_hash, &locator, PhotoDecision::Rating(5))
+        .unwrap();
+    owner
+        .edit_photo(&child.metadata_hash, &locator, PhotoDecision::Tagged(true))
+        .unwrap();
+    let context = super::paths::debug_context();
     let mut app = DesktopApp::new(Default::default());
     app.folder = Some(owner);
     app.refresh_photos(&context);
@@ -182,12 +193,27 @@ fn disclosure_keeps_the_scrolled_rows_beyond_the_first_index_page() {
     let rows = app.grid.visible_rows();
     assert!(rows.contains(&(560 / app.grid.columns().unwrap())));
     for collapsed in [false, true] {
+        let old_covers = super::paths::widgets(&context, "+").len();
+        let old_members = super::paths::widgets(&context, "-").len();
         app.set_group_collapsed(&id, collapsed);
+        frame_with(&mut app, &context, Vec::new());
+        // The group is past the first index page, so this frame still paints the old rows.
+        assert_eq!(super::paths::widgets(&context, "+").len(), old_covers);
+        assert_eq!(super::paths::widgets(&context, "-").len(), old_members);
         for _ in 0..5 {
             frame_with(&mut app, &context, Vec::new());
             assert_eq!(app.grid.visible_rows(), rows);
         }
         assert_eq!(app.grid.count(), Some(if collapsed { 609 } else { 610 }));
+        let new_covers = super::paths::widgets(&context, "+").len();
+        let new_members = super::paths::widgets(&context, "-").len();
+        if collapsed {
+            assert_eq!(new_covers, old_covers + 1);
+            assert_eq!(new_members + 2, old_members);
+        } else {
+            assert_eq!(new_covers + 1, old_covers);
+            assert_eq!(new_members, old_members + 2);
+        }
     }
     drop(app);
     let _ = fs::remove_dir_all(root);

@@ -74,6 +74,7 @@ impl DesktopApp {
                     self.reset_large_preview_session();
                     self.selection.clear();
                     self.selected_groups.clear();
+                    self.group_decision_prompt = None;
                     self.selection_summary = SelectionSummary::default();
                     self.selection_status = None;
                     self.selection_error = None;

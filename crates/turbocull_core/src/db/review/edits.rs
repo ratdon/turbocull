@@ -76,23 +76,24 @@ impl LocalDatabase {
             return Err(DatabaseError::UnboundFolder);
         }
         let sql = format!(
-            "SELECT photos.rating, photos.tagged, photos.updated_at
+            "SELECT photos.rating, photos.tagged, photos.created_at, photos.updated_at
              FROM photos JOIN local_photo_versions AS versions USING (relative_path)
              WHERE {REVIEWABLE_ROOT} AND photos.metadata_hash = ?1 AND photos.relative_path = ?2"
         );
         let mut statement = self.connection.prepare(&sql)?;
         let mut states = Vec::with_capacity(keys.len());
         for key in keys {
-            let state: Option<(u8, bool, i64)> = statement
+            let state: Option<(u8, bool, i64, i64)> = statement
                 .query_row(params![key.metadata_hash, key.relative_path], |row| {
-                    Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+                    Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
                 })
                 .optional()?;
-            if let Some((rating, tagged, updated_at)) = state {
+            if let Some((rating, tagged, created_at, updated_at)) = state {
                 states.push(SelectedPhotoState {
                     key: key.clone(),
                     rating,
                     tagged,
+                    created_at,
                     updated_at,
                 });
             }

@@ -37,6 +37,7 @@ impl DesktopApp {
         self.scan_copies = None;
         self.scan_copies_clean_missing = false;
         self.pending_review.clear();
+        self.group_decision_prompt = None;
         self.bulk_identity_prompt = None;
         self.pending_review_error = None;
         self.review_after = None;

@@ -4,6 +4,12 @@ use turbocull_egui::platform::worker_edits::{DecisionEdit, EditAnswer};
 
 use crate::*;
 
+pub(crate) struct GroupDecisionPrompt {
+    keys: Vec<PhotoRecordKey>,
+    edit: BulkEdit,
+    mixed_groups: usize,
+}
+
 impl DesktopApp {
     pub(crate) fn has_targets(&self) -> bool {
         !self.selection.is_empty() || !self.selected_groups.is_empty()
@@ -298,7 +304,10 @@ impl DesktopApp {
     }
 
     pub(crate) fn edit_selection(&mut self, edit: BulkEdit) {
-        if !self.has_targets() || self.selected_review.is_some() {
+        if !self.has_targets()
+            || self.selected_review.is_some()
+            || self.group_decision_prompt.is_some()
+        {
             return;
         }
         let keys = match self.action_targets() {
@@ -311,20 +320,127 @@ impl DesktopApp {
                 return;
             }
         };
-        if keys.is_empty() {
+        if keys.is_empty() || !self.selection_edit_ready(&keys) {
             return;
         }
+        match self.mixed_group_count(edit) {
+            Ok(0) => self.save_selection_edit(keys, edit),
+            Ok(mixed_groups) => {
+                self.selection_error = None;
+                self.group_decision_prompt = Some(GroupDecisionPrompt {
+                    keys,
+                    edit,
+                    mixed_groups,
+                });
+            }
+            Err(error) => {
+                self.selection_error = Some(format!(
+                    "Selection not changed: cannot check group decisions: {}",
+                    Self::folder_error(error)
+                ));
+            }
+        }
+    }
+
+    fn mixed_group_count(&self, edit: BulkEdit) -> Result<usize, FolderSessionError> {
+        if self.selected_groups.is_empty() {
+            return Ok(0);
+        }
+        let folder = self
+            .folder
+            .as_ref()
+            .ok_or(FolderSessionError::DatabaseNotOpen)?;
+        let ids: Vec<_> = self.selected_groups.iter().cloned().collect();
+        let mut mixed_groups = 0;
+        for batch in ids.chunks(MAX_STACK_REQUEST) {
+            for group in folder.read_stack_summaries(batch, self.page_load.read_wait)? {
+                let members = group.members;
+                let mixed = match edit {
+                    BulkEdit::Rating(_) => members.found > 0 && members.uniform_rating().is_none(),
+                    BulkEdit::ToggleKeep => members.tagged > 0 && members.tagged < members.found,
+                };
+                mixed_groups += usize::from(mixed);
+            }
+        }
+        Ok(mixed_groups)
+    }
+
+    pub(crate) fn group_decision_window(&mut self, context: &eframe::egui::Context) {
+        let Some(prompt) = &self.group_decision_prompt else {
+            return;
+        };
+        let (button, field, note) = match prompt.edit {
+            BulkEdit::Rating(0) => (
+                "Clear Ratings".into(),
+                "mixed ratings",
+                "This removes ratings from all selected photos without restoring any earlier ratings.",
+            ),
+            BulkEdit::Rating(value) => (
+                if value == 1 {
+                    "Set 1 Star".into()
+                } else {
+                    format!("Set {value} Stars")
+                },
+                "mixed ratings",
+                "Clearing ratings later will not restore previous ratings.",
+            ),
+            BulkEdit::ToggleKeep => (
+                "Toggle Keep".into(),
+                "a mix of kept and unkept photos",
+                "This applies one Keep value to the whole selection. Toggling again will not restore the previous mix of kept and unkept photos.",
+            ),
+        };
+        let mut confirm = false;
+        let mut cancel = false;
+        let shown = crate::native_window::Dialog::new("Confirm Group Edit", [500.0, 220.0])
+            .closable()
+            .prompt()
+            .show(context, |ui| {
+                ui.label(format!(
+                    "This edit applies to all {} photos selected for this action, including group members hidden by filters.",
+                    prompt.keys.len()
+                ));
+                ui.label(if prompt.mixed_groups == 1 {
+                    format!("1 selected group has {field}.")
+                } else {
+                    format!("{} selected groups have {field}.", prompt.mixed_groups)
+                });
+                ui.label(note);
+                ui.horizontal_wrapped(|ui| {
+                    cancel = ui.button("Cancel").clicked();
+                    confirm = ui.button(button).clicked();
+                });
+                cancel |= ui.input(|input| input.key_pressed(eframe::egui::Key::Escape));
+            });
+        if cancel || shown.close {
+            self.resolve_group_decision(false);
+        } else if confirm {
+            self.resolve_group_decision(true);
+        }
+    }
+
+    pub(crate) fn resolve_group_decision(&mut self, confirm: bool) {
+        if let Some(prompt) = self.group_decision_prompt.take()
+            && confirm
+            && self.selection_edit_ready(&prompt.keys)
+        {
+            self.save_selection_edit(prompt.keys, prompt.edit);
+        }
+    }
+
+    fn selection_edit_ready(&mut self, keys: &[PhotoRecordKey]) -> bool {
         if keys.iter().any(|key| self.job_busy.contains(key)) {
             self.selection_error = Some(BUSY_MESSAGE.into());
-            return;
+            return false;
         }
         if self.commit_pending() {
             self.selection_error = Some(super::decision_commit::COMMIT_STILL_PENDING.into());
-            return;
+            return false;
         }
-        if self.folder.is_none() {
-            return;
-        }
+        self.folder.is_some()
+    }
+
+    fn save_selection_edit(&mut self, keys: Vec<PhotoRecordKey>, edit: BulkEdit) {
         let edit = DecisionEdit::Many { keys, edit };
         let Some(result) = self.commit_edit(edit, super::decision_commit::CommitKind::Bulk) else {
             self.selection_error = Some(super::decision_commit::COMMIT_PENDING.into());

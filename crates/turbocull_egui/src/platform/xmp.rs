@@ -154,13 +154,13 @@ fn stage(folder: &Path, name: &str, contents: &[u8]) -> io::Result<()> {
     result
 }
 
-/// A photo's decision as the sidecar records it: the rating, the keep flag, and the database's
-/// own edit stamp, which is also what the TurboCull marker carries.
+/// The decision to export, plus whether its stamp came from a scan rather than an edit.
 #[derive(Clone, Copy)]
 struct Decision {
     rating: u8,
     tagged: bool,
     updated_at: u64,
+    unedited_observation: bool,
 }
 
 /// Photo names and decisions for `targets`, plus the root listing used for association.
@@ -188,6 +188,7 @@ impl FolderSession {
                         rating: state.rating,
                         tagged: state.tagged,
                         updated_at: u64::try_from(state.updated_at).unwrap_or(0),
+                        unedited_observation: state.is_unedited_observation(),
                     },
                 )
             })

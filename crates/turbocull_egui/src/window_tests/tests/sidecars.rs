@@ -106,7 +106,7 @@ fn xmp_export_and_purge_run_from_the_window_after_confirmation() {
     app.continue_xmp();
     wait(&mut app);
     let message = app.job_message.clone().unwrap();
-    assert!(message.contains("removed 2 sidecar(s)"), "{message}");
+    assert!(message.contains("deleted 2 sidecar(s)"), "{message}");
     assert!(!folder.join("a.xmp").exists() && !folder.join("b.xmp").exists());
     assert_eq!(app.photo_page[0].rating, 4);
 
@@ -218,7 +218,13 @@ fn xmp_export_writes_the_keep_flag_and_marker_and_purge_removes_only_what_it_may
             .metadata_hash
             .as_str()
     };
-    for (name, rating) in [("ours", 5), ("theirs", 3), ("older", 0), ("fresh", 0)] {
+    for (name, rating) in [
+        ("ours", 5),
+        ("theirs", 3),
+        ("older", 2),
+        ("older", 0),
+        ("fresh", 0),
+    ] {
         owner
             .edit_photo(
                 key(name),
@@ -311,7 +317,10 @@ fn xmp_export_writes_the_keep_flag_and_marker_and_purge_removes_only_what_it_may
     assert_eq!(report.markers_removed, ["theirs.xmp", "older.xmp"]);
     assert_eq!(
         report.kept,
-        [("fresh.xmp".into(), "not created by TurboCull".into())]
+        [(
+            "fresh.xmp".into(),
+            "pre-existing sidecar with no TurboCull marker".into()
+        )]
     );
     assert!(!folder.join("ours.xmp").exists());
     let theirs = read("theirs.xmp");

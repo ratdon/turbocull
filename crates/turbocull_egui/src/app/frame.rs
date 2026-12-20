@@ -129,6 +129,7 @@ impl eframe::App for DesktopApp {
         if appearance::apply_text_scale(ui.ctx(), self.settings.appearance.text_scale()) {
             ui.ctx().request_repaint();
         }
+        let group_decision_open = self.group_decision_prompt.is_some();
         self.poll_background(ui, frame);
         let mut act = FrameActions::default();
         if self.convert_dialog && (self.folder.is_some() || self.scanning_path.is_some()) {
@@ -140,7 +141,8 @@ impl eframe::App for DesktopApp {
         self.plain_windows(ui.ctx(), &mut act.plain);
         let jobs_rect = self.background_jobs_panel(ui, &mut act);
         self.apply_job_controls(&act, ui.ctx());
-        let shortcuts_on = !ui.ctx().text_edit_focused() && self.settings_dialog.is_none();
+        let shortcuts_on =
+            !group_decision_open && !ui.ctx().text_edit_focused() && self.settings_dialog.is_none();
         if self.layout.fullscreen {
             act.preview = self.fullscreen_ui(ui, jobs_rect);
         } else {
@@ -301,6 +303,7 @@ impl DesktopApp {
         self.scan_switch_window(ui.ctx());
         self.scan_copies_window(ui.ctx());
         self.decision_window(ui.ctx());
+        self.group_decision_window(ui.ctx());
         self.bulk_identity_window(ui.ctx());
         self.earlier_state_window(ui.ctx());
         self.unpublished_window(ui.ctx());
