@@ -38,7 +38,7 @@
 [![Made with Rust](https://img.shields.io/badge/made%20with-Rust-b7410e?logo=rust&logoColor=white)](https://www.rust-lang.org/)
 ![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-6c757d)
 
-[![Download the latest release](https://img.shields.io/github/v/release/ratdon/turbocull?label=Download)](https://github.com/ratdon/turbocull/releases/latest) · [Screenshots](#screenshots) · [Getting started](#getting-started) · [Supported photos](#supported-photos) · [FAQ](#faq) · [Documentation](#documentation)
+[Download](https://github.com/ratdon/turbocull/releases/latest) · [Screenshots](#screenshots) · [Getting started](#getting-started) · [Supported photos](#supported-photos) · [FAQ](#faq) · [Documentation](#documentation)
 
 </div>
 
@@ -86,7 +86,7 @@ Extensions are case-insensitive:
 
 TurboCull uses an embedded thumbnail or preview sized for the current view when available. Standalone JPEG and HEIF images are decoded from the image itself, so they can be slower to load than RAW previews, depending on their dimensions and detail. RAWs without a usable preview and HEIFs without a compatible decoder can still be listed and rated. PNG, TIFF and other formats not listed above are not supported as photos.
 
-## Downloads
+## Downloads&nbsp;[![Latest release](https://img.shields.io/github/v/release/ratdon/turbocull?label=release)](https://github.com/ratdon/turbocull/releases/latest)
 
 | Platform | Download | Checksum |
 | :--- | :--- | :--- |

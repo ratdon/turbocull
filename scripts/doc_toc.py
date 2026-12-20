@@ -25,6 +25,7 @@ OPEN = ["<details>", "<summary>Table of Contents</summary>", ""]
 CLOSE = ["", "</details>"]
 TITLE = re.compile(r"^#\s+\S")
 HEADING = re.compile(r"^(#{2,3})\s+(.+?)\s*#*\s*$")
+HEADING_IMAGE = re.compile(r"(?:&nbsp;)?(?:\[!\[[^\]]*\]\([^)]*\)\]\([^)]*\)|!\[[^\]]*\]\([^)]*\))")
 FENCE = re.compile(r"^\s*(```|~~~)")
 
 
@@ -76,7 +77,7 @@ def headings(lines):
             continue
         match = None if fenced else HEADING.match(line)
         if match:
-            yield index, len(match.group(1)), match.group(2)
+            yield index, len(match.group(1)), HEADING_IMAGE.sub("", match.group(2)).strip()
 
 
 def with_toc(text):

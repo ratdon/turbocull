@@ -38,6 +38,12 @@ class TocTests(unittest.TestCase):
         once = with_toc(self.TEXT)
         self.assertEqual(with_toc(once), once)
 
+    def test_heading_badge_is_not_part_of_the_label_or_anchor(self):
+        heading = "## Downloads&nbsp;[![Latest release](badge.svg)](https://example.com/latest)"
+        result = with_toc(f"# Title\n\n{heading}\n\n## Installation\n")
+        self.assertIn("- [Downloads](#downloads)\n", result)
+        self.assertIn(f"\n{heading}\n", result)
+
     def test_an_old_toc_block_is_replaced(self):
         old = "# Title\n\nIntro.\n\n<!-- toc -->\n**Contents**\n\n- [One](#one)\n<!-- /toc -->\n\n"
         result = with_toc(old + self.TEXT.split("Intro.\n\n", 1)[1])
