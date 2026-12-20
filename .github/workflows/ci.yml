@@ -21,7 +21,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Detect Markdown-only changes
+      - name: Detect documentation and website-only changes
         id: changes
         shell: bash
         env:
@@ -36,10 +36,12 @@ jobs:
           if [[ -n "$base" ]]; then
             if git cat-file -e "$base^{commit}" 2>/dev/null; then
               # Treat renames as a deletion and an addition so both paths count.
-              non_markdown=$(git diff --name-only --no-renames "$base" HEAD -- . ':(exclude,glob)**/*.md')
-              if [[ -z "$non_markdown" ]]; then
-                markdown=$(git diff --name-only --no-renames "$base" HEAD -- ':(glob)**/*.md')
-                if [[ -n "$markdown" ]]; then
+              build_changes=$(git diff --name-only --no-renames "$base" HEAD -- . \
+                ':(exclude,glob)**/*.md' ':(exclude,glob)website/**' \
+                ':(exclude).github/social-preview.png' ':(exclude).github/workflows/pages.yml')
+              if [[ -z "$build_changes" ]]; then
+                changes=$(git diff --name-only --no-renames "$base" HEAD)
+                if [[ -n "$changes" ]]; then
                   run_build=false
                 fi
               fi

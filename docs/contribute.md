@@ -98,7 +98,7 @@ Before adding a dependency or fixture, review provenance, transitive licences, a
 
 ### Pushes, CI, and tags
 
-Push a branch and open a pull request to run the [CI workflow](../.github/workflows/ci.yml). Pull requests and pushes to `main` that change only `.md` files run the Markdown table-of-contents check but skip tests, packaging, and draft releases. Changes that include any other file and manual CI runs run the full matrix after the documentation check. Ordinary pushes to other branches do not trigger this workflow on their own.
+Push a branch and open a pull request to run the [CI workflow](../.github/workflows/ci.yml). Pull requests and pushes to `main` limited to Markdown and Pages files (`website/`, `.github/social-preview.png`, or `.github/workflows/pages.yml`) run the Markdown table-of-contents check but skip platform tests, packaging, and draft releases. Pages changes pushed to `main` still deploy through the [Publish website workflow](../.github/workflows/pages.yml). Changes that include any other file and manual CI runs run the full matrix after the documentation check. Ordinary pushes to other branches do not trigger this workflow on their own.
 
 The full matrix runs workspace tests on Windows x64, macOS Apple Silicon, `ubuntu-latest` x64, and Ubuntu 24.04 x64 without requiring a tag or release settings. `ubuntu-latest` also runs formatting, Clippy, and packaging-helper checks. The 24.04 job tests from source, not the Linux release archive. The other three jobs build and smoke-test packages, and the macOS job also checks the Homebrew formula. Ignored tests needing private photos, a native graphics adapter, or a mounted volume are not part of the gate.
 

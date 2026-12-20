@@ -234,7 +234,7 @@ TurboCull is in alpha. [Releases](https://github.com/ratdon/TurboCull/releases) 
 | Packages | Unsigned Windows x64 setup and ZIP, macOS arm64 archive, and Linux x64 archive built on GitHub's `ubuntu-latest` image. Homebrew and source builds are also available. |
 | Camera coverage | Real RAW testing is limited to Sony ILCE-1. Other common RAW formats use an embedded JPEG preview and have synthetic tests only. A RAW without a usable preview cannot be shown. |
 | Editor compatibility | XMP sidecars are not yet checked in Lightroom or other editors. |
-| CI | The [CI workflow](.github/workflows/ci.yml) runs workspace tests on pull requests and pushes to `main` for Windows x64, macOS Apple Silicon, and two Linux runners. Ubuntu 24.04 tests from source; the other runners also build and smoke-test packages. |
+| CI | The [CI workflow](.github/workflows/ci.yml) runs workspace tests on pull requests and pushes to `main` for Windows x64, macOS Apple Silicon, and two Linux runners. Markdown and Pages-only changes skip the platform matrix. Ubuntu 24.04 tests from source; the other runners also build and smoke-test packages. |
 
 Local builds have opened HEIF photos with the bundled libheif decoder on Windows, macOS, and Ubuntu 24.04.
 

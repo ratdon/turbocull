@@ -25,7 +25,7 @@
 
 ## Build and draft releases
 
-[CI](../.github/workflows/ci.yml) tests and packages on Windows x64, macOS Apple Silicon, and `ubuntu-latest` x64. Ubuntu 24.04 x64 runs workspace tests and a runtime decoder probe from source; it does not produce an archive or verify that the release archive runs on 24.04. Pull requests check packages without uploading them. Pushes to `main` and [manual CI runs](contribute.md#test-on-a-github-hosted-runner) upload packages and checksums. Only pushes to `main` can trigger a release.
+[CI](../.github/workflows/ci.yml) tests and packages on Windows x64, macOS Apple Silicon, and `ubuntu-latest` x64. Ubuntu 24.04 x64 runs workspace tests and a runtime decoder probe from source; it does not produce an archive or verify that the release archive runs on 24.04. Pull requests check packages without uploading them. Pushes to `main` that run the platform matrix and [manual CI runs](contribute.md#test-on-a-github-hosted-runner) upload packages and checksums. Only pushes to `main` that run the platform matrix can trigger a release.
 
 | Runner | Tagged assets (each with a `.sha256` file) |
 | :--- | :--- |
