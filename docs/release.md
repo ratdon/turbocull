@@ -77,7 +77,7 @@ The ZIP and installer include `THIRD-PARTY-NOTICES.txt`, `CARGO-ABOUT-NOTICES.tx
 `NATIVE-NOTICES.txt`. The upstream `clipboard-win` Boost licence is included; review generic
 Apache-2.0 fallbacks and crates without their own licence texts before distribution.
 
-The unsigned installer requires administrator approval and installs for all users under `Program Files\TurboCull` by default. It adds a Start menu entry and offers a shared desktop shortcut (unchecked by default). Uninstall through **Installed apps**. It does not erase settings, photos, or decisions. Microsoft Visual C++ 2015–2022 Redistributable (x64) can still be required by bundled DLLs.
+The unsigned installer requires administrator approval and installs for all users under `Program Files\TurboCull` by default. It adds a Start menu entry and offers a shared desktop shortcut (checked by default on a fresh install). Uninstall through **Installed apps**. It does not erase settings, photos, or decisions. Microsoft Visual C++ 2015–2022 Redistributable (x64) can still be required by bundled DLLs.
 
 ## macOS and Linux
 
@@ -120,3 +120,4 @@ The archive includes `LICENSES/`, `SOURCES/`, `NATIVE-NOTICES.txt`, `THIRD-PARTY
 3. Install on clean target machines. Open disposable photos, check a JPEG and an HEIF preview, and verify decisions survive restart.
 4. Test upgrade and uninstall. Record any platform or device you did not test.
 5. Before publishing the unsigned Windows installer, capture the actual SmartScreen prompt on a clean Windows system. Remove private names before adding screenshots to the README. Do not bypass an organization's security policy.
+   On a mixed-DPI display setup, verify that the desktop shortcut checkbox is fully visible and checked on a fresh install. Verify that leaving it checked creates the shared shortcut and that clearing it skips the shortcut on a fresh install.

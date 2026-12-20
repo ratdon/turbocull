@@ -28,7 +28,7 @@ SolidCompression=yes
 WizardStyle=modern
 
 [Tasks]
-Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
 Source: "{#StageDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -36,3 +36,10 @@ Source: "{#StageDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs c
 [Icons]
 Name: "{group}\TurboCull"; Filename: "{app}\TurboCull.exe"; WorkingDir: "{app}"
 Name: "{commondesktop}\TurboCull"; Filename: "{app}\TurboCull.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+
+[Code]
+procedure InitializeWizard;
+begin
+  { Inno Setup 6.4.3 can reserve too little space for the themed checkbox on mixed-DPI displays. }
+  WizardForm.TasksList.Offset := WizardForm.TasksList.Offset + ScaleX(13);
+end;

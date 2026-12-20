@@ -38,7 +38,7 @@
 [![Made with Rust](https://img.shields.io/badge/made%20with-Rust-b7410e?logo=rust&logoColor=white)](https://www.rust-lang.org/)
 ![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-6c757d)
 
-[Download](https://github.com/ratdon/turbocull/releases/latest) · [Screenshots](#screenshots) · [Getting started](#getting-started) · [Supported photos](#supported-photos) · [FAQ](#faq) · [Documentation](#documentation)
+[Website](https://ratdon.github.io/turbocull/) · [Download](https://github.com/ratdon/turbocull/releases/latest) · [Screenshots](#screenshots) · [Getting started](#getting-started) · [Supported photos](#supported-photos) · [FAQ](#faq) · [Documentation](#documentation)
 
 </div>
 
