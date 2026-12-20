@@ -80,7 +80,7 @@ impl Section {
             }
             Self::Jobs => "Name collisions, JPEG size and copy speed.",
             Self::Folders => {
-                "Writing to folders, the folder database (.turbocull.db) and this computer's saved decisions."
+                "Writing to folders, the folder database file .turbocull.db and this computer's saved decisions."
             }
             Self::FocusPeaking => "Colour and strength of the focus peaking overlay.",
             Self::Performance => "Background workers and what was decoded this session.",
@@ -93,6 +93,14 @@ impl Section {
     }
 }
 
+fn setting_label(ui: &mut egui::Ui, label: &str) {
+    let width = crate::appearance::text_units(ui.ctx(), 15.0).min(ui.max_rect().width() * 0.35);
+    ui.vertical(|ui| {
+        ui.set_width(width);
+        ui.add(egui::Label::new(label.replace(" (", "\n(")).wrap());
+    });
+}
+
 /// One labelled grid row, drawn only when `shown`.
 pub(super) fn row<R>(
     ui: &mut egui::Ui,
@@ -101,7 +109,7 @@ pub(super) fn row<R>(
     add: impl FnOnce(&mut egui::Ui) -> R,
 ) {
     if shown {
-        ui.label(label);
+        setting_label(ui, label);
         wrapped(ui, add);
         ui.end_row();
     }
@@ -164,6 +172,7 @@ pub(super) fn section_ui(
 ) {
     ui.weak(dialog.section.summary());
     ui.add_space(4.0);
+    ui.spacing_mut().item_spacing.x = crate::appearance::em(ui.ctx()) * 0.8;
     match dialog.section {
         Section::Culling => culling_page(ui, dialog),
         Section::Viewer => viewer_page(ui, dialog),

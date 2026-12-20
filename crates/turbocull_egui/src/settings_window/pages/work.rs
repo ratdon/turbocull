@@ -13,33 +13,32 @@ const SHORTCUT_GROUPS: [&str; 6] = [
 
 pub(in super::super) fn shortcuts_page(ui: &mut egui::Ui, dialog: &mut SettingsDialog) {
     ui.weak(format!(
-        "Keys: {KEY_HELP} Esc (clear selection, leave fullscreen) and {SELECT_ALL_HINT} (select all) are fixed."
+        "Keys: {}\nFixed keys: Esc clears the selection or leaves fullscreen. {SELECT_ALL_HINT} selects all.",
+        KEY_HELP.replace(" (", "\n(")
     ));
-    let action_width = ui.available_width() * 0.4;
+    let mut spacing = ui.spacing().item_spacing;
+    spacing.y += ui.text_style_height(&egui::TextStyle::Body) * 0.5;
     for group in SHORTCUT_GROUPS {
         ui.add_space(4.0);
         ui.strong(group);
         egui::Grid::new(("settings-shortcuts", group))
             .num_columns(3)
-            .striped(true)
+            .spacing(spacing)
+            .striped(false)
             .show(ui, |ui| {
                 for row in dialog
                     .rows
                     .iter_mut()
                     .filter(|row| action_group(row.action) == group)
                 {
-                    if cfg!(target_os = "macos") {
-                        ui.add_sized(
-                            [action_width, 0.0],
-                            egui::Label::new(action_label(row.action)).wrap(),
-                        );
-                    } else {
-                        ui.label(action_label(row.action));
-                    }
-                    let key_width = crate::appearance::text_units(ui.ctx(), 6.0);
-                    ui.add(egui::TextEdit::singleline(&mut row.key).desired_width(key_width));
-                    // The modifier boxes wrap within the row at a large text size.
                     let action = action_label(row.action);
+                    setting_label(ui, &action);
+                    let key_width = crate::appearance::text_units(ui.ctx(), 6.0);
+                    // A bare widget is vertically centered by the grid.
+                    ui.vertical(|ui| {
+                        ui.add(egui::TextEdit::singleline(&mut row.key).desired_width(key_width));
+                    });
+                    // The modifier boxes wrap within the row at a large text size.
                     wrapped(ui, |ui| {
                         for (name, label, held) in [
                             ("Shift", SHIFT_LABEL, &mut row.shift),
@@ -48,7 +47,7 @@ pub(in super::super) fn shortcuts_page(ui: &mut egui::Ui, dialog: &mut SettingsD
                             ("Cmd", COMMAND_LABEL, &mut row.command),
                         ] {
                             part(ui, ("shortcut", &action, name), |ui| {
-                                ui.checkbox(held, label)
+                                ui.checkbox(held, label.replace(" (", "\n("))
                             });
                         }
                     });
@@ -67,7 +66,7 @@ pub(in super::super) fn jobs_page(ui: &mut egui::Ui, dialog: &mut SettingsDialog
             ui.horizontal(|ui| {
                 ui.radio_value(&mut draft.collision_action, CollisionAction::Ask, "Ask once per job");
                 ui.radio_value(&mut draft.collision_action, CollisionAction::Skip, "Skip the photo");
-                ui.radio_value(&mut draft.collision_action, CollisionAction::Rename, "Keep both (add -1, -2 ...)");
+                ui.radio_value(&mut draft.collision_action, CollisionAction::Rename, "Keep both\n(add -1, -2 ...)");
             })
             .response
             .on_hover_text("The starting choice for copy, move and rename; each dialog can change it for one job.");
@@ -121,7 +120,7 @@ pub(in super::super) fn folders_page(ui: &mut egui::Ui, dialog: &mut SettingsDia
         });
         row(ui, true, "Local decision copies", |ui| {
             if ui
-                .button("Local Decision Copies...")
+                .button("Local Decision Copies")
                 .on_hover_text("Decisions this computer keeps for folders, including copies from read-only use and earlier folders kept aside; select old ones to delete them")
                 .clicked()
             {
@@ -130,8 +129,8 @@ pub(in super::super) fn folders_page(ui: &mut egui::Ui, dialog: &mut SettingsDia
         });
         row(ui, true, "Saved decisions durability", |ui| {
             ui.horizontal(|ui| {
-                ui.radio_value(&mut draft.sqlite_durability, SqliteDurability::Full, "Full (safest)");
-                ui.radio_value(&mut draft.sqlite_durability, SqliteDurability::Normal, "Normal (faster)")
+                ui.radio_value(&mut draft.sqlite_durability, SqliteDurability::Full, "Full\n(safest)");
+                ui.radio_value(&mut draft.sqlite_durability, SqliteDurability::Normal, "Normal\n(faster)")
                     .on_hover_text("A power loss can lose the last few committed decisions. Applies to folders opened afterwards.");
             });
         });
@@ -234,7 +233,7 @@ pub(in super::super) fn performance_page(
     );
     ui.label(BackgroundPlan::here().describe());
     ui.separator();
-    ui.label("Embedded images decoded this session (most frequent first)")
+    ui.label("Embedded images decoded this session\n(most frequent first)")
         .on_hover_text(
             "Counted while browsing, not a setting. A tile needs the smallest embedded \
              image that covers it, so these are the resolutions the camera offers.",
@@ -243,7 +242,7 @@ pub(in super::super) fn performance_page(
         .num_columns(3)
         .show(ui, |ui| {
             for use_ in SourceUse::ALL {
-                ui.label(format!("{} ({})", use_.label(), sources.total(use_)));
+                setting_label(ui, &format!("{} ({})", use_.label(), sources.total(use_)));
                 let summary = sources.summary(use_);
                 if summary.is_empty() {
                     ui.label("none yet");

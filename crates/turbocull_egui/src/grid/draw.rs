@@ -42,20 +42,30 @@ impl DesktopApp {
         }
         let tile = self.tile_size();
         let line = line_height(ui);
-        let row_height = line * 2.0 + tile[1] + ui.spacing().item_spacing.y * 2.0;
+        // An empty group header consumes spacing but no text line.
+        let header = if self.photo_view.stacks && !self.group_summaries.is_empty() {
+            line
+        } else {
+            0.0
+        };
+        let row_height = header + line + tile[1] + ui.spacing().item_spacing.y * 2.0;
         let row_step = row_height + ui.spacing().item_spacing.y;
         let bar = ui.spacing().scroll.bar_width + ui.spacing().scroll.bar_outer_margin;
         let columns = grid_columns(ui.available_width() - bar, tile[0], GRID_GAP);
         self.grid.columns = Some(columns);
         let rows = row_count(layout_count, columns);
+        let height = ui.available_height().max(row_height);
         let mut area = egui::ScrollArea::vertical()
             .id_salt("photo-grid")
-            .max_height(ui.available_height().max(row_height))
+            .max_height(height)
             .auto_shrink([false, true]);
         if let Some(index) = self.grid_follow_index() {
             let row = index / columns;
             if !self.grid.visible_rows.contains(&row) {
-                area = area.vertical_scroll_offset(row as f32 * row_step);
+                let bottom = rows as f32 * row_step - ui.spacing().item_spacing.y;
+                area = area.vertical_scroll_offset(
+                    (row as f32 * row_step).min((bottom - height).max(0.0)),
+                );
             }
         }
         let overscan = usize::from(self.settings.overscan_rows);
@@ -63,11 +73,17 @@ impl DesktopApp {
         let mut loaded_keys = Vec::new();
         let mut drawing_previous = false;
         area.show_rows(ui, row_height, rows, |ui, visible| {
-            self.grid.visible_rows = visible.clone();
+            // show_rows includes a spare row, shifted above the viewport at the end.
+            // Only fully visible rows should suppress a keyboard follow.
+            let clip = ui.clip_rect().expand(0.5);
+            self.grid.visible_rows = 0..0;
             let overscanned = overscan_rows(visible.clone(), overscan, rows);
             let drawn = row_indices(overscanned.clone(), columns, count);
             let drawn = drawn.start..drawn.end.min(drawn.start + MAX_THUMBNAIL_REQUESTS);
-            let shown = row_indices(visible.clone(), columns, count);
+            let origin = ui.max_rect().top();
+            let first = visible.start + ((clip.top() - origin) / row_step).floor() as usize;
+            let end = visible.start + ((clip.bottom() - origin) / row_step).ceil() as usize;
+            let shown = row_indices(first.min(visible.end)..end.min(visible.end), columns, count);
             let view = self.grid_view_size(ui, row_step, bar, shown.len());
             self.plan_grid_views(count, &shown, view);
             let listed = self.grid.views.iter().fold(drawn.clone(), |span, range| {
@@ -110,6 +126,13 @@ impl DesktopApp {
                 .collect();
             self.upload_grid_textures(ui.ctx(), &drawn_keys);
             for row in visible {
+                let top = ui.cursor().top();
+                if top >= clip.top() && top + row_height <= clip.bottom() {
+                    if self.grid.visible_rows.is_empty() {
+                        self.grid.visible_rows.start = row;
+                    }
+                    self.grid.visible_rows.end = row + 1;
+                }
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = GRID_GAP;
                     for index in row_indices(row..row + 1, columns, layout_count) {
@@ -122,6 +145,7 @@ impl DesktopApp {
                             egui::Layout::top_down(egui::Align::Min),
                             |ui| {
                                 ui.set_width(tile[0]);
+                                ui.set_min_height(row_height);
                                 match photo {
                                     Some(photo) => {
                                         if drawing_previous {
@@ -512,7 +536,7 @@ impl DesktopApp {
                             if matches!(self.grid.cache.get(&key), Some(Thumbnail::Unavailable)) {
                                 "Unavailable"
                             } else {
-                                "Loading..."
+                                "Loading"
                             };
                         ui.add_sized(
                             tile,

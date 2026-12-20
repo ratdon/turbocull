@@ -1,5 +1,5 @@
 //! Saved decisions of the same folder (owner decision 2026-10-19 (c), item 5): the folder
-//! resumes them without a question, and **Discard Saved State...** in the status bar asks
+//! resumes them without a question, and **Discard Saved State** in the status bar asks
 //! before it deletes them and reopens the folder from its `.turbocull.db`.
 
 use super::paths::{click, debug_context, frame_with, scratch, stop_app, widgets};
@@ -80,7 +80,7 @@ fn discarding_saved_state_asks_first_then_reopens_from_the_folder_database() {
     assert_eq!(widgets(&context, "Resumed saved decisions").len(), 1);
 
     // Cancel keeps everything.
-    click(&mut app, &context, "Discard Saved State...");
+    click(&mut app, &context, "Discard Saved State");
     assert!(app.discard_prompt);
     assert_eq!(
         widgets(
@@ -97,12 +97,12 @@ fn discarding_saved_state_asks_first_then_reopens_from_the_folder_database() {
     assert_eq!(rating(&app), 3);
 
     // Discard deletes the saved state and reopens the folder from its (missing) database.
-    click(&mut app, &context, "Discard Saved State...");
+    click(&mut app, &context, "Discard Saved State");
     click(&mut app, &context, "Discard and Reopen");
     wait_for_folder(&mut app, &context);
     assert!(!app.folder.as_ref().unwrap().resumed_saved_state());
     assert_eq!(rating(&app), 0);
-    assert!(widgets(&context, "Discard Saved State...").is_empty());
+    assert!(widgets(&context, "Discard Saved State").is_empty());
 
     stop_app(app);
     assert_eq!(fs::read(folder.join("one.ARW")).unwrap(), original);

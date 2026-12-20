@@ -231,8 +231,11 @@ impl DesktopApp {
     }
 
     pub(super) fn filmstrip(&self, ui: &mut egui::Ui, actions: &mut PreviewActions) {
+        let focus_id = ui.make_persistent_id("filmstrip-focus");
+        let pass = ui.ctx().cumulative_pass_nr();
         egui::ScrollArea::horizontal()
             .id_salt("filmstrip")
+            .animated(false)
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
                     for photo in self.filmstrip_photos() {
@@ -261,6 +264,22 @@ impl DesktopApp {
                             None => ui.add_sized(FILMSTRIP_TILE, egui::Button::new("...")),
                         };
                         if current {
+                            // Recenter on reveal, navigation or a change in thumbnail widths,
+                            // but leave manual scrolling alone between those events.
+                            let center = response.rect.center().x - ui.max_rect().left();
+                            let target = egui::Id::new((
+                                &key,
+                                center.round() as i32,
+                                ui.clip_rect().width().round() as i32,
+                            ));
+                            let previous = ui.data_mut(|data| {
+                                let previous = data.get_temp::<(u64, egui::Id)>(focus_id);
+                                data.insert_temp(focus_id, (pass, target));
+                                previous
+                            });
+                            if previous != Some((pass.saturating_sub(1), target)) {
+                                response.scroll_to_me(Some(egui::Align::Center));
+                            }
                             ui.painter().rect_stroke(
                                 response.rect,
                                 2.0,

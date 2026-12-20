@@ -110,7 +110,7 @@ impl DesktopApp {
         let mut picked = None;
         egui::MenuBar::new().ui(ui, |ui| {
             ui.menu_button("File", |ui| {
-                self.menu_item(ui, "Open Folder...", Command::OpenFolder, None, &mut picked);
+                self.menu_item(ui, "Open Folder", Command::OpenFolder, None, &mut picked);
                 ui.separator();
                 self.menu_item(ui, "Scan Photos", Command::ScanPhotos, None, &mut picked);
                 if !self.direct_mode() {
@@ -118,14 +118,14 @@ impl DesktopApp {
                 }
                 self.menu_item(
                     ui,
-                    "Convert Folder to JPEG...",
+                    "Convert Folder to JPEG",
                     Command::ConvertFolder,
                     None,
                     &mut picked,
                 );
                 ui.separator();
                 self.menu_item(ui, "Close Folder", Command::CloseFolder, None, &mut picked);
-                self.menu_item(ui, "Settings...", Command::Settings, None, &mut picked);
+                self.menu_item(ui, "Settings", Command::Settings, None, &mut picked);
                 ui.separator();
                 self.menu_item(ui, "Quit", Command::Quit, None, &mut picked);
             });
@@ -192,7 +192,7 @@ impl DesktopApp {
                 self.tool_items(ui, &mut picked);
                 self.menu_item(
                     ui,
-                    "File operations...",
+                    "File operations",
                     Command::FileOperations,
                     None,
                     &mut picked,
@@ -200,22 +200,22 @@ impl DesktopApp {
                 ui.separator();
                 self.menu_item(
                     ui,
-                    "Export Ratings and Keep Flags to XMP...",
+                    "Export Ratings and Keep Flags to XMP",
                     Command::ExportXmp,
                     None,
                     &mut picked,
                 );
                 self.menu_item(
                     ui,
-                    "Import Ratings and Keep Flags from XMP...",
+                    "Import Ratings and Keep Flags from XMP",
                     Command::ImportXmp,
                     None,
                     &mut picked,
                 );
-                self.menu_item(ui, "Purge XMP...", Command::PurgeXmp, None, &mut picked);
+                self.menu_item(ui, "Purge XMP", Command::PurgeXmp, None, &mut picked);
                 self.menu_item(
                     ui,
-                    "Rebuild Database From XMP...",
+                    "Rebuild Database From XMP",
                     Command::RebuildXmp,
                     None,
                     &mut picked,
@@ -285,19 +285,12 @@ impl DesktopApp {
     /// Rename, Copy, Move, Convert to JPEG and Convert Timezone dialogs.
     pub(super) fn tool_items(&self, ui: &mut egui::Ui, picked: &mut Option<Command>) {
         for tool in [Tool::Rename, Tool::Copy, Tool::Move] {
-            let label = format!("{}...", tool.title());
-            self.menu_item(ui, &label, Command::OpenTool(tool), None, picked);
+            self.menu_item(ui, tool.title(), Command::OpenTool(tool), None, picked);
         }
+        self.menu_item(ui, "Convert to JPEG", Command::ConvertFolder, None, picked);
         self.menu_item(
             ui,
-            "Convert to JPEG...",
-            Command::ConvertFolder,
-            None,
-            picked,
-        );
-        self.menu_item(
-            ui,
-            "Convert Timezone...",
+            "Convert Timezone",
             Command::OpenTool(Tool::Timezone),
             None,
             picked,

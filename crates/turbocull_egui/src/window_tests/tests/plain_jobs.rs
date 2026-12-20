@@ -1,4 +1,4 @@
-//! TASK_144, TASK_145: **Tools > File operations...** copies, moves or renames another folder
+//! TASK_144, TASK_145: **Tools > File operations** copies, moves or renames another folder
 //! in a status window; the open folder routes to the culling commands (PLF-01, PLF-02); an
 //! interrupted job asks **Finish** / **Roll Back** at the next start (PLF-16).
 

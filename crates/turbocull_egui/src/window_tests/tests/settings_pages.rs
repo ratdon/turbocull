@@ -29,6 +29,47 @@ fn shown(context: &Context, name: &str) -> bool {
 }
 
 #[test]
+fn shortcut_rows_space_and_top_align_wrapped_labels() {
+    use crate::settings_window::SHIFT_LABEL;
+
+    let context = debug_context();
+    #[cfg(target_os = "macos")]
+    crate::appearance::install_shortcut_symbols(&context).unwrap();
+    let mut app = DesktopApp::new(Default::default());
+    app.open_settings();
+    settle(&mut app, &context);
+    click(&mut app, &context, "Keyboard shortcuts");
+    settle(&mut app, &context);
+
+    let clear = widgets(&context, "Clear rating\n(0)")[0];
+    let rate = widgets(&context, "Rate 1 stars")[0];
+    let shift = widgets(&context, &SHIFT_LABEL.replace(" (", "\n("))[0];
+    let key = context
+        .viewport(|viewport| {
+            let widgets = &viewport.prev_pass.widgets;
+            widgets
+                .layers()
+                .flat_map(|(_, rects)| rects)
+                .find(|widget| {
+                    widgets.info(widget.id).is_some_and(|info| {
+                        info.current_text_value.as_deref() == Some("0")
+                            && widget.rect.left() >= clear.right()
+                            && widget.rect.right() <= shift.left()
+                    })
+                })
+                .map(|widget| widget.rect)
+        })
+        .expect("clear rating key field");
+
+    assert!(clear.height() > rate.height());
+    assert!(
+        (key.top() - shift.top()).abs() <= 1.0,
+        "{key:?} vs {shift:?}"
+    );
+    assert!(rate.top() - clear.bottom() >= rate.height() * 0.5);
+}
+
+#[test]
 fn shortcut_modifier_labels_edit_the_existing_bindings() {
     use crate::settings_window::{
         ALT_LABEL, COMMAND_LABEL, CONTROL_LABEL, SHIFT_LABEL, SettingsCommand, shortcut_pressed,
@@ -45,11 +86,22 @@ fn shortcut_modifier_labels_edit_the_existing_bindings() {
     settle(&mut app, &context);
     click(&mut app, &context, "Keyboard shortcuts");
     settle(&mut app, &context);
-    for label in [SHIFT_LABEL, CONTROL_LABEL, ALT_LABEL, COMMAND_LABEL] {
+    let clear = widgets(&context, "Clear rating\n(0)")[0];
+    let rate = widgets(&context, "Rate 1 stars")[0];
+    assert!(clear.height() > rate.height());
+    let [shift, control, alt, command] = [SHIFT_LABEL, CONTROL_LABEL, ALT_LABEL, COMMAND_LABEL]
+        .map(|label| label.replace(" (", "\n("));
+    let modifiers = widgets(&context, &shift);
+    assert!(
+        modifiers
+            .iter()
+            .all(|rect| (rect.left() - modifiers[0].left()).abs() < 1.0)
+    );
+    for label in [&shift, &control, &alt, &command] {
         assert!(shown(&context, label), "missing {label}");
     }
 
-    let first = widgets(&context, ALT_LABEL)[0];
+    let first = widgets(&context, &alt)[0];
     super::paths::click_at(&mut app, &context, first.center());
     app.settings_command(SettingsCommand::Save);
     let binding = app
@@ -232,8 +284,22 @@ fn keyboard_shortcuts_remain_visible_when_scrolled() {
             Some(new),
             "{mode}"
         );
+        let mut tool_labels = [
+            "Rename",
+            "Copy",
+            "Move",
+            "Convert to JPEG",
+            "Convert Timezone",
+        ]
+        .map(|label| (label, false));
         for _ in 0..30 {
+            for (label, seen) in &mut tool_labels {
+                *seen |= visible_rect(label).is_some();
+            }
             scroll(&mut app, -220.0);
+        }
+        for (label, seen) in tool_labels {
+            assert!(seen, "{mode}: missing {label} shortcut label");
         }
         assert!(visible_rect("Keyboard shortcuts help").is_some(), "{mode}");
         for _ in 0..30 {
@@ -422,10 +488,7 @@ fn folders_and_files_opens_the_local_decision_copies_list() {
     app.retained_dismissed = true;
     app.open_settings();
     settle(&mut app, &context);
-    assert!(
-        !shown(&context, "Local Decision Copies..."),
-        "Advanced only"
-    );
+    assert!(!shown(&context, "Local Decision Copies"), "Advanced only");
     click(&mut app, &context, "Advanced");
     click(&mut app, &context, "Folders and files");
     settle(&mut app, &context);
@@ -435,7 +498,7 @@ fn folders_and_files_opens_the_local_decision_copies_list() {
     let dialog = app.settings_dialog.as_mut().unwrap();
     assert!(dialog.draft.show_database_actions);
     dialog.draft.show_database_actions = false;
-    click(&mut app, &context, "Local Decision Copies...");
+    click(&mut app, &context, "Local Decision Copies");
     assert!(app.retained_prompt && !app.retained_dismissed);
     let dialog = app.settings_dialog.as_ref().expect("Settings stays open");
     assert!(!dialog.open_local_copies, "the request is used once");
@@ -617,7 +680,7 @@ fn status_bar_rows_are_advanced_and_change_only_the_draft() {
     settle(&mut app, &context);
     click(&mut app, &context, "Panes and fullscreen");
     settle(&mut app, &context);
-    let messages = "Show messages (job done, sync, review)";
+    let messages = "Show messages\n(job done, sync, review)";
     assert!(!shown(&context, messages), "Advanced only");
 
     click(&mut app, &context, "Advanced");
@@ -634,6 +697,21 @@ fn status_bar_rows_are_advanced_and_change_only_the_draft() {
     assert!(app.settings.status_bar.messages, "not used before Save");
 
     // Up beside "Scan counts" moves it above "Photo position and count".
+    use eframe::egui::{Event, Modifiers, MouseWheelUnit, TouchPhase, vec2};
+    frame_with(
+        &mut app,
+        &context,
+        vec![
+            Event::PointerMoved(widgets(&context, messages)[0].center()),
+            Event::MouseWheel {
+                unit: MouseWheelUnit::Point,
+                delta: vec2(0.0, -120.0),
+                modifiers: Modifiers::NONE,
+                phase: TouchPhase::Move,
+            },
+        ],
+    );
+    settle(&mut app, &context);
     let label = widgets(&context, StatusElement::ScanCounts.label());
     assert_eq!(label.len(), 1, "{label:?}");
     let up = widgets(&context, "Up")

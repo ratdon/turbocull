@@ -415,7 +415,7 @@ impl Tree<'_> {
                 ui.horizontal(|ui| {
                     ui.add_space(child_indent);
                     ui.spinner();
-                    ui.weak("Listing...");
+                    ui.weak("Listing");
                 });
             }
             Some(Err(error)) => {
@@ -560,7 +560,7 @@ impl DesktopApp {
                 let Some(roots) = &state.roots else {
                     ui.horizontal(|ui| {
                         ui.spinner();
-                        ui.weak("Finding drives...");
+                        ui.weak("Finding drives");
                     });
                     return;
                 };

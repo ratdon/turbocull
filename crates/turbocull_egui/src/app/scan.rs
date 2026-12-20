@@ -332,7 +332,7 @@ impl DesktopApp {
         let progress = self.scan_progress.unwrap_or_default();
         let waiting = progress.photos.saturating_sub(progress.checked);
         Some(if progress.photos == 0 {
-            "Checking photos...".to_owned()
+            "Checking photos".to_owned()
         } else {
             format!(
                 "{waiting} photo(s) still being checked; new ones may appear earlier in the order."

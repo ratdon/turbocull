@@ -34,7 +34,7 @@ impl DesktopApp {
             } else if self.review_error.is_none() {
                 ui.horizontal(|ui| {
                     ui.spinner();
-                    ui.label("Loading candidate preview...");
+                    ui.label("Loading candidate preview");
                 });
             }
             return;
@@ -75,9 +75,9 @@ impl DesktopApp {
                 ui.horizontal(|ui| {
                     ui.spinner();
                     ui.label(if pinned {
-                        "Loading full preview..."
+                        "Loading full preview"
                     } else {
-                        "Loading preview..."
+                        "Loading preview"
                     });
                 });
             }

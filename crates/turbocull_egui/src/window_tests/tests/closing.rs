@@ -1,5 +1,5 @@
 //! Folder close off the window thread (plan B5e): a close that waits on a stalled database
-//! worker leaves the window responsive with "Closing the folder...", a folder open waits for
+//! worker leaves the window responsive with "Closing the folder", a folder open waits for
 //! it, and an app quit closes the window only when the close ends.
 
 use super::folder_switch::{folders, session, wait_until};

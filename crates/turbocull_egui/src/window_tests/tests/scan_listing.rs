@@ -79,7 +79,7 @@ fn opening_scan_describes_supported_photos_without_naming_a_single_raw_format() 
     frame_with(&mut app, &context, Vec::new());
 
     assert_eq!(
-        super::paths::widgets(&context, "Scanning for supported photos...").len(),
+        super::paths::widgets(&context, "Scanning for supported photos").len(),
         1
     );
     let [cancel] = super::paths::widgets(&context, "Cancel Scan")

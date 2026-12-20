@@ -90,7 +90,7 @@ pub(super) struct SettingsDialog {
     pub(super) error: Option<String>,
     /// Numeric entries that are not valid values, from the last drawn frame.
     pub(super) invalid: Vec<String>,
-    /// **Local Decision Copies...** was clicked; the main window opens the list.
+    /// **Local Decision Copies** was clicked; the main window opens the list.
     pub(super) open_local_copies: bool,
     /// Changes when the draft is replaced, so typed entries start from the new values.
     generation: u32,

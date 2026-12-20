@@ -56,7 +56,7 @@ pub(crate) fn conversion_line(
         None => "Converting to JPEG".to_owned(),
     };
     let text = if progress.total == 0 {
-        format!("{what}: reading the source folder...")
+        format!("{what}: reading the source folder")
     } else {
         format!(
             "{what}: {} of {}{failed} ({})",
@@ -168,7 +168,7 @@ impl DesktopApp {
                         }
                     });
                     if cancelling {
-                        ui.weak("Cancelling after the current photo...");
+                        ui.weak("Cancelling after the current photo");
                     }
                     ui.weak("Closing this window does not stop the conversion. The job strip in the main window shows it again.");
                 });

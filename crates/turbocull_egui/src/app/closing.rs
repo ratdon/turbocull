@@ -1,6 +1,6 @@
 //! Folder close off the window thread (plan B5e; design Section 14.0 item 10). The close stops
 //! the database worker and closes the connection on the folder's drive, which can stall. It
-//! runs on its own thread; the window waits briefly, then shows "Closing the folder..." and
+//! runs on its own thread; the window waits briefly, then shows "Closing the folder" and
 //! stays usable. A folder open waits for the close, and an app quit waits too, with
 //! **Quit Without Waiting**.
 
@@ -11,7 +11,7 @@ use turbocull_core::settings::SqliteDurability;
 use turbocull_egui::platform::locations::display_name;
 use turbocull_egui::summaries::cleanup_reason;
 
-pub(crate) const FOLDER_CLOSING: &str = "Closing the folder...";
+pub(crate) const FOLDER_CLOSING: &str = "Closing the folder";
 pub(crate) const QUIT_WITHOUT_WAITING: &str = "Quit Without Waiting";
 /// A close that ends within this wait finishes in the same frame, as before.
 const CLOSE_WAIT: Duration = Duration::from_millis(250);

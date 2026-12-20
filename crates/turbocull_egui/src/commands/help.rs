@@ -149,7 +149,7 @@ impl DesktopApp {
             (
                 "Open a folder",
                 format!(
-                    "File > Open Folder... ({}), or click a folder in the folder browser ({} shows it). TurboCull lists supported RAW, JPEG and HEIF (including HEIC and HIF) photos. RAW files need a usable embedded preview to be shown. Subfolders are not included.",
+                    "File > Open Folder ({}), or click a folder in the folder browser ({} shows it). TurboCull lists supported RAW, JPEG and HEIF (including HEIC and HIF) photos. RAW files need a usable embedded preview to be shown. Subfolders are not included.",
                     key(ShortcutAction::OpenFolder),
                     key(ShortcutAction::ToggleBrowser)
                 ),
@@ -184,7 +184,7 @@ impl DesktopApp {
             (
                 "Copy or move the chosen photos",
                 format!(
-                    "Tools > Copy... ({}) or Tools > Move... ({}). The ratings, Keep and groups go with the photos. Move removes a photo from its folder only after the copy is safe.",
+                    "Tools > Copy ({}) or Tools > Move ({}). The ratings, Keep and groups go with the photos. Move removes a photo from its folder only after the copy is safe.",
                     key(ShortcutAction::CopyDialog),
                     key(ShortcutAction::MoveDialog)
                 ),
@@ -192,14 +192,14 @@ impl DesktopApp {
             (
                 "Rename",
                 format!(
-                    "Tools > Rename... ({}) gives the selected photos new names from a template; it refuses names that already exist.",
+                    "Tools > Rename ({}) gives the selected photos new names from a template; it refuses names that already exist.",
                     key(ShortcutAction::RenameDialog)
                 ),
             ),
             (
                 "Convert to JPEG",
                 format!(
-                    "File > Convert Folder to JPEG... ({}) writes JPEGs from the photos' previews into a separate folder you choose. The originals do not change.",
+                    "File > Convert Folder to JPEG ({}) writes JPEGs from the photos' previews into a separate folder you choose. The originals do not change.",
                     key(ShortcutAction::ConvertDialog)
                 ),
             ),
@@ -259,7 +259,7 @@ impl DesktopApp {
             self.local_directory
                 .as_ref()
                 .map(|folder| folder.join("sessions")),
-            "One database for each folder that is open read-only or has decisions not yet written to its folder. Remove old ones with Local Decision Copies... in Settings > Folders and files (Advanced).",
+            "One database for each folder that is open read-only or has decisions not yet written to its folder. Remove old ones with Local Decision Copies in Settings > Folders and files (Advanced).",
         );
         ui.heading("In each photo folder");
         ui.label(".turbocull.db holds the ratings, Keep and groups of that folder's photos, so they travel with the folder. TurboCull writes it only into a writable folder; with Open folders read-only (Settings > Folders and files) it writes nothing into photo folders.");

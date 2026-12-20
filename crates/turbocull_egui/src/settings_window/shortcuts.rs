@@ -80,15 +80,15 @@ pub(crate) fn action_label(action: ShortcutAction) -> String {
         ShortcutAction::RotateClockwise => {
             "Rotate 90° clockwise (saved only for a JPEG without an orientation tag)".into()
         }
-        ShortcutAction::RenameDialog => "Rename... (Tools)".into(),
-        ShortcutAction::CopyDialog => "Copy... (Tools)".into(),
-        ShortcutAction::MoveDialog => "Move... (Tools)".into(),
-        ShortcutAction::ConvertDialog => "Convert to JPEG... (Tools)".into(),
-        ShortcutAction::TimezoneDialog => "Convert Timezone... (Tools)".into(),
-        ShortcutAction::OpenFolder => "Open folder...".into(),
+        ShortcutAction::RenameDialog => "Rename".into(),
+        ShortcutAction::CopyDialog => "Copy".into(),
+        ShortcutAction::MoveDialog => "Move".into(),
+        ShortcutAction::ConvertDialog => "Convert to JPEG".into(),
+        ShortcutAction::TimezoneDialog => "Convert Timezone".into(),
+        ShortcutAction::OpenFolder => "Open folder".into(),
         ShortcutAction::ScanPhotos => "Scan photos again".into(),
         ShortcutAction::SyncNow => "Sync Now (folder database)".into(),
-        ShortcutAction::OpenSettings => "Settings...".into(),
+        ShortcutAction::OpenSettings => "Settings".into(),
         ShortcutAction::CloseFolder => "Close folder".into(),
         ShortcutAction::Quit => "Quit TurboCull".into(),
         ShortcutAction::ToggleBrowser => "Show or hide the folder browser".into(),

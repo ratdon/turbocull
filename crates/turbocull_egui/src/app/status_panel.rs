@@ -15,10 +15,10 @@ impl DesktopApp {
                 self.pending_job.is_none() && self.pending_sync.is_none(),
                 |ui| {
                     ui.horizontal_wrapped(|ui| {
-                        if ui.button("Apply to all: Same Photo...").clicked() {
+                        if ui.button("Apply to all: Same Photo").clicked() {
                             act.bulk_identity = Some(PhotoRecoveryChoice::SamePhoto);
                         }
-                        if ui.button("Apply to all: New Occupant...").clicked() {
+                        if ui.button("Apply to all: New Occupant").clicked() {
                             act.bulk_identity = Some(PhotoRecoveryChoice::NewOccupant);
                         }
                     });

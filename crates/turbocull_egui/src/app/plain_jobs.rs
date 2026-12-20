@@ -1,4 +1,4 @@
-//! **Tools > File operations...** (design 10.5): a whole-folder plain Copy, Move, Rename,
+//! **Tools > File operations** (design 10.5): a whole-folder plain Copy, Move, Rename,
 //! Copy + Rename or Move + Rename of a folder other than the open one (PLF-01, PLF-04,
 //! PLF-06), its status-only window and job strip row (PLF-02), and **Interrupted file
 //! operation** with **Finish** / **Roll Back** at the next start (PLF-16).
@@ -194,7 +194,7 @@ pub(super) fn progress_line(
 ) -> (f32, String) {
     use turbocull_egui::job_speed::{format_bytes, progress_text};
     if progress.files_total == 0 {
-        return (0.0, format!("{title}: reading the source folder..."));
+        return (0.0, format!("{title}: reading the source folder"));
     }
     let fraction = if progress.bytes_total == 0 {
         progress.files_done as f32 / progress.files_total as f32

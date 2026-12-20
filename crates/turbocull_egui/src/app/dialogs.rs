@@ -540,7 +540,7 @@ impl DesktopApp {
                             _ => (
                                 0.0,
                                 format!(
-                                    "{}... ({})",
+                                    "{} ({})",
                                     self.job_label,
                                     turbocull_egui::job_speed::format_elapsed(active)
                                 ),

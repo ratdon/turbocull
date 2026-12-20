@@ -4,7 +4,7 @@
 use super::*;
 use eframe::egui::{Event, Key, Modifiers};
 
-const PHOTOS: usize = 120;
+const PHOTOS: usize = 118;
 
 fn frame_with(app: &mut DesktopApp, context: &eframe::egui::Context, events: Vec<Event>) {
     let mut frame = eframe::Frame::_new_kittest();
@@ -53,10 +53,53 @@ fn photo_at(app: &DesktopApp, index: usize) -> ReviewablePhoto {
 }
 
 #[test]
-fn up_and_down_move_one_grid_row_and_the_grid_follows_the_photo_after_a_view_change() {
+fn fullscreen_filmstrip_follows_the_current_photo_across_a_wide_strip() {
+    use crate::panes::FullscreenPanel;
+    use eframe::egui;
+    use turbocull_core::settings::layout::PanelMode;
+
     let _preview_guard = PREVIEW_TEST_LOCK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let (root, owner) = grid_folder();
+    let photos = owner.reviewable_root_photos(None).unwrap();
+    let context = super::paths::debug_context();
+    let mut app = DesktopApp::new(Default::default());
+    app.photo_page = photos;
+    app.settings.neighbor_previews = 10;
+    app.set_fullscreen(true, &context);
+    let panel = FullscreenPanel::Filmstrip;
+    app.layout.set_panel(panel, PanelMode::Pinned);
+    for index in [60, 0, PHOTOS - 1] {
+        app.selected_photo = Some(app.photo_page[index].clone());
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
+        for _ in 0..4 {
+            let mut output = context.run_ui(
+                egui::RawInput {
+                    screen_rect: Some(screen),
+                    ..Default::default()
+                },
+                |ui| {
+                    app.fullscreen_ui(ui, None);
+                },
+            );
+            output.textures_delta.clear();
+        }
+        let strip = context
+            .memory(|memory| memory.area_rect(app.layout.panel_area_id(panel)))
+            .unwrap();
+        let tiles = super::paths::widgets(&context, "...");
+        let selected = tiles[index.min(10)];
+        assert!(
+            strip.intersect(screen).contains_rect(selected),
+            "{index}: {selected:?} outside {strip:?}"
+        );
+    }
+    drop(owner);
+    fs::remove_dir_all(root).unwrap();
+}
+
+fn grid_folder() -> (std::path::PathBuf, FolderSession) {
     let root = std::env::temp_dir().join(format!(
         "turbocull-grid-keys-{}-{}-{}",
         std::process::id(),
@@ -81,6 +124,15 @@ fn up_and_down_move_one_grid_row_and_the_grid_follows_the_photo_after_a_view_cha
     owner
         .discover_root_arws(&CancellationToken::default(), |_| {})
         .unwrap();
+    (root, owner)
+}
+
+#[test]
+fn up_and_down_move_one_grid_row_and_the_grid_follows_the_photo_after_a_view_change() {
+    let _preview_guard = PREVIEW_TEST_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let (root, mut owner) = grid_folder();
     let photos = owner.reviewable_root_photos(None).unwrap();
     let rated = [5, 20, 100];
     for index in rated {
@@ -126,6 +178,37 @@ fn up_and_down_move_one_grid_row_and_the_grid_follows_the_photo_after_a_view_cha
     frame_with(&mut app, &context, tap(Key::ArrowUp));
     assert_eq!(displayed(&app), name(PHOTOS - 1 - columns));
     assert!(app.selection.is_empty());
+
+    // At the end, a five-row viewport must not count the extra virtualized row above it.
+    let grid_context = eframe::egui::Context::default();
+    app.show_from_grid(photo_at(&app, PHOTOS - 1));
+    for step in 0..=5 {
+        if step > 0 {
+            app.move_row(false);
+        }
+        let input = eframe::egui::RawInput {
+            screen_rect: Some(eframe::egui::Rect::from_min_size(
+                eframe::egui::Pos2::ZERO,
+                eframe::egui::vec2(680.0, 790.0),
+            )),
+            ..Default::default()
+        };
+        let mut output = grid_context.run_ui(input, |ui| {
+            let tiles = app.photo_grid(ui).tiles;
+            assert_eq!(app.grid.columns(), Some(5));
+            let selected = tiles
+                .iter()
+                .find(|(path, _)| *path == displayed(&app))
+                .unwrap()
+                .1;
+            assert!(
+                ui.clip_rect().contains_rect(selected),
+                "Up {step}: {selected:?}"
+            );
+            assert_eq!(app.grid.visible_rows().len(), 5);
+        });
+        output.textures_delta.clear();
+    }
 
     // Filter, show a filtered photo far down the folder, unfilter: the grid scrolls to it.
     let five = PhotoView {

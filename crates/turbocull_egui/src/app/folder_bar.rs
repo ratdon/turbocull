@@ -35,12 +35,12 @@ impl DesktopApp {
                 if let Some(path) = &self.scanning_path {
                     folder_label(ui, path);
                     ui.spinner();
-                    ui.label("Scanning for supported photos...");
+                    ui.label("Scanning for supported photos");
                     act.cancel_scan = ui.button("Cancel Scan").clicked();
                 } else if let Some(path) = &self.syncing_path {
                     folder_label(ui, path);
                     ui.spinner();
-                    ui.label("Updating the folder database...");
+                    ui.label("Updating the folder database");
                     act.cancel_sync = ui
                         .button("Cancel Sync")
                         .on_hover_text("Cancels after the snapshot is staged; nothing is published")
@@ -138,7 +138,7 @@ impl DesktopApp {
                 ))),
                 Some(Err(error)) => Err(error),
                 // Read through the database worker; the first answer is on its way.
-                None => Ok(Some("Database: ...".to_owned())),
+                None => Ok(Some("Database: checking status".to_owned())),
             }
         };
         match database {
@@ -182,7 +182,7 @@ impl DesktopApp {
         if ui
             .add_enabled(
                 !syncing,
-                eframe::egui::Button::new("Save Decisions Copy to Folder..."),
+                eframe::egui::Button::new("Save Decisions Copy to Folder"),
             )
             .on_hover_text(save_help)
             .clicked()
@@ -194,7 +194,7 @@ impl DesktopApp {
             }
         }
         if ui
-            .add_enabled(!syncing, eframe::egui::Button::new("Merge Decisions From File..."))
+            .add_enabled(!syncing, eframe::egui::Button::new("Merge Decisions From File"))
             .on_hover_text("Merges a saved copy back: only photos matching this folder are used, and the newer decision wins")
             .clicked()
         {
@@ -206,7 +206,7 @@ impl DesktopApp {
         }
         ui.separator();
         if ui
-            .button("Local Decision Copies...")
+            .button("Local Decision Copies")
             .on_hover_text("Saved decisions this computer keeps for folders that are not open, including earlier folders kept aside; select old ones to delete them")
             .clicked()
         {
@@ -234,25 +234,25 @@ impl DesktopApp {
             (
                 XmpAction::Export,
                 Command::ExportXmp,
-                "Export Ratings and Keep Flags...",
+                "Export Ratings and Keep Flags",
                 "Writes ratings and Keep flags without changing photos or unrelated sidecar fields.",
             ),
             (
                 XmpAction::Import,
                 Command::ImportXmp,
-                "Import Ratings and Keep Flags...",
+                "Import Ratings and Keep Flags",
                 "Reads sidecars and updates the working database; sidecars and photos do not change.",
             ),
             (
                 XmpAction::Purge,
                 Command::PurgeXmp,
-                "Purge XMP...",
+                "Purge XMP",
                 "Deletes only proven TurboCull-owned, unchanged sidecars. May remove just the TurboCull marker from other sidecars. Database decisions do not change.",
             ),
             (
                 XmpAction::Rebuild,
                 Command::RebuildXmp,
-                "Rebuild Database From XMP...",
+                "Rebuild Database From XMP",
                 "Backs up the working database, then restores ratings and Keep flags from sidecars.",
             ),
         ];
@@ -325,12 +325,12 @@ impl DesktopApp {
         });
         if !self.stopping_workers.is_empty() {
             ui.spinner();
-            ui.label("Finishing preview reads...");
+            ui.label("Finishing preview reads");
         } else if self.closing() {
             self.closing_row(ui);
         } else if pending {
             ui.spinner();
-            ui.label("Opening folder...");
+            ui.label("Opening folder");
         }
     }
 }

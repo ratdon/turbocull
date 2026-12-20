@@ -90,7 +90,7 @@ pub(super) fn sizing_editor(
 ) {
     ui.horizontal(|ui| {
         let label = match policy {
-            SizingPolicy::Adaptive => "Adaptive (fit the viewer)",
+            SizingPolicy::Adaptive => "Adaptive\n(fit the viewer)",
             SizingPolicy::FixedPixels { .. } => "Fixed pixels",
             SizingPolicy::Fraction(_) => "Fraction of the preview",
             SizingPolicy::FullPreview => "Full preview",
@@ -98,7 +98,7 @@ pub(super) fn sizing_editor(
         egui::ComboBox::from_id_salt(id)
             .selected_text(label)
             .show_ui(ui, |ui| {
-                ui.selectable_value(policy, SizingPolicy::Adaptive, "Adaptive (fit the viewer)");
+                ui.selectable_value(policy, SizingPolicy::Adaptive, "Adaptive\n(fit the viewer)");
                 if !matches!(policy, SizingPolicy::FixedPixels { .. }) {
                     ui.selectable_value(
                         policy,

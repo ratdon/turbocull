@@ -136,7 +136,7 @@ This requires a native window and graphics adapter. On Windows, `python scripts/
 
 ### Manual regression checks
 
-- In fullscreen, enable Pin, step to a different-sized photo, adjust the framing, and revisit the first photo. Check that a cache miss shows **Loading full preview...**, unpinning leaves the current view alone, and opening another folder clears Pin.
+- In fullscreen, enable Pin, step to a different-sized photo, adjust the framing, and revisit the first photo. Check that a cache miss shows **Loading full preview**, unpinning leaves the current view alone, and opening another folder clears Pin.
 - With Pin on and off, tap and hold previous/next through loading. Check that loading taps are ignored, holds wait for a draw, and a preview error stops a hold but still allows a fresh tap.
 - Try `1000`, `999`, and `0` ms for **Sharper image after**; only the last two should show the timing warning. Try 5 and 15 requested cache slots with a mix of JPEG, HEIF and RAW. Check that memory pressure can reduce the effective count without changing the saved setting.
 - With automatic and manual groups in a disposable folder, clear the selection and choose **Ungroup Bursts**. Reopen the folder to check that only the automatic, unedited groups were removed.
@@ -146,7 +146,7 @@ This requires a native window and graphics adapter. On Windows, `python scripts/
 
 See the [installation options](../readme.md#installation). Start with copies of your photos.
 
-1. Select **File > Open Folder...** or choose a folder in the tree.
+1. Select **File > Open Folder** or choose a folder in the tree.
 2. Open **Help > Getting Started** for a tour with your current shortcuts. Clear the selection to rate only the displayed photo.
 3. Use the toolbar to sort, filter, or group photos. **XMP** follows **Group**. The status bar shows the folder name before the photo count. Select the photos you want before you run a file job.
 4. Use **Help > What TurboCull Saves Where** to find settings, decisions, and logs. A writable photo folder can contain `.turbocull.db`. When **Open folders read-only** is on, decisions stay on this computer until you sync.
@@ -154,7 +154,7 @@ See the [installation options](../readme.md#installation). Start with copies of 
 
 **Rotate** (`]` by default) saves an eligible JPEG without an EXIF Orientation tag losslessly in place. Other photos rotate on screen only. **Scan Photos** defaults to `Cmd+R` on macOS and `F5` elsewhere; saved shortcuts take precedence. **Settings > Touchscreen > Touchscreen controls** enables tap targets and pinch-to-zoom; this has not been checked on a real touchscreen.
 
-Use **Tools > File operations...** for a whole-folder copy, move, or rename outside the current culling selection. Pending photo identity reviews are different from sync conflicts: use **Same Photo** only if the current file should keep the earlier decision, or **New Occupant** to archive that decision and start unrated. The bulk actions cover every pending review, not just the visible page; cancelling preserves completed choices.
+Use **Tools > File operations** for a whole-folder copy, move, or rename outside the current culling selection. Pending photo identity reviews are different from sync conflicts: use **Same Photo** only if the current file should keep the earlier decision, or **New Occupant** to archive that decision and start unrated. The bulk actions cover every pending review, not just the visible page; cancelling preserves completed choices.
 
 If a file manager leaves renamed `.turbocull.db` copies after a copy or move, a complete writable scan with photos merges decisions for verified matches in the folder. The report shows conflicts and the number of missing photo paths. **Cancel** keeps the renamed copies; it does not undo the merge. **Delete renamed databases** is offered only when safe. **Clean up missing rows** starts unchecked; selecting it removes confirmed missing rows and is required to delete copies that still contain them. Conflicts and unmerged recovery or XMP ownership records keep the copies. Read-only and incomplete scans do not merge them.
 
@@ -167,7 +167,7 @@ The **Size** fields no longer apply, but JPEG quality still does. Leave **Folder
 to write directly to the chosen destination with the usual collision checks. Originals are unchanged.
 
 In fullscreen, right-click the photo, choose **Pin Zoom and Pan**, and confirm **Enable Pin**
-to carry the latest framing between photos in that folder. A cache miss shows **Loading full preview...**;
+to carry the latest framing between photos in that folder. A cache miss shows **Loading full preview**;
 a failed full preview shows an error rather than substituting a smaller image. Unpinning leaves the
 current photo alone, and opening another folder resets Pin and uses the configured initial view.
 Under **Settings > Advanced > Photo viewer**, set **Sharper image after** to `0` to request detail

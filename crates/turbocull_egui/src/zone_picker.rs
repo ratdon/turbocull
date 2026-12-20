@@ -10,7 +10,7 @@ use turbocull_core::naming::{
 /// Height of the open list, in text units (design 13.4); long enough for several regions
 /// without covering the dialog.
 const LIST_HEIGHT: f32 = 30.5;
-/// Text box and "Pick..." button widths, in text units.
+/// Text box and "Pick" button widths, in text units.
 const BOX_WIDTH: f32 = 14.5;
 const PICK_WIDTH: f32 = 9.0;
 
@@ -27,7 +27,7 @@ pub fn zone_row(ui: &mut egui::Ui, label: &str, text: &mut String, hint: &str) {
         ui.add(egui::TextEdit::singleline(text).desired_width(box_width))
             .on_hover_text(hint);
         egui::ComboBox::from_id_salt(("timezone-picker", label))
-            .selected_text("Pick...")
+            .selected_text("Pick")
             .width(pick_width)
             .height(list_height)
             .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
@@ -169,7 +169,7 @@ mod tests {
         for _ in 0..2 {
             frame(&context, &mut text, Vec::new());
         }
-        click(&context, &mut text, "Pick...");
+        click(&context, &mut text, "Pick");
         assert!(find(&context, "UTC offsets").is_some());
         let regions = time_zones_by_region();
         assert!(regions.len() > 1, "{regions:?}");
@@ -200,7 +200,7 @@ mod tests {
         let context = debug_context();
         let mut text = "kolk".to_owned();
         frame(&context, &mut text, Vec::new());
-        click(&context, &mut text, "Pick...");
+        click(&context, &mut text, "Pick");
         assert!(find(&context, "UTC offsets").is_none());
         // Kolkata keeps no daylight saving, so its row text never changes.
         let kolkata = "Asia/Kolkata (UTC+05:30)";
@@ -209,20 +209,20 @@ mod tests {
         assert_eq!(text, kolkata);
         // The picked row searches by its zone name, so the list still offers it.
         frame(&context, &mut text, Vec::new());
-        click(&context, &mut text, "Pick...");
+        click(&context, &mut text, "Pick");
         assert!(find(&context, kolkata).is_some());
 
         let context = debug_context();
         text = "+05:30".into();
         frame(&context, &mut text, Vec::new());
-        click(&context, &mut text, "Pick...");
+        click(&context, &mut text, "Pick");
         assert!(find(&context, "+05:30").is_some());
         click(&context, &mut text, "+05:30");
         assert_eq!(text, "+05:30");
 
         text = "nowhere-zone".into();
         frame(&context, &mut text, Vec::new());
-        click(&context, &mut text, "Pick...");
+        click(&context, &mut text, "Pick");
         assert!(
             widgets(&context)
                 .iter()

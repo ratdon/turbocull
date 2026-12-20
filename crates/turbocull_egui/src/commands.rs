@@ -28,7 +28,7 @@ pub(super) enum Command {
     ScanPhotos,
     SyncNow,
     ConvertFolder,
-    /// **Tools > File operations...**: a whole-folder job on any folder (design 10.5).
+    /// **Tools > File operations**: a whole-folder job on any folder (design 10.5).
     FileOperations,
     CloseFolder,
     Settings,

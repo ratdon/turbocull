@@ -1,7 +1,7 @@
 //! Every path the user enters: one [`PathSpec`] per use, so its hint, dialog title, file
 //! filter and recent-path kind are defined here and nowhere else. A field is a text box
 //! (typed or pasted paths still work), the shared recent-paths list under it while it is
-//! clicked, and a **Browse...** button for the native dialog (Windows IFileDialog, macOS
+//! clicked, and a **Browse** button for the native dialog (Windows IFileDialog, macOS
 //! NSOpenPanel, XDG portal on Linux), which can create a new folder.
 
 use std::path::{Path, PathBuf};
@@ -146,7 +146,7 @@ impl PathSpec {
             Pick::OpenFile(..) => "Choose a file",
             Pick::SaveFile(..) => "Choose a file to write; the dialog can also create a new folder",
         };
-        if ui.button("🗁 Browse...").on_hover_text(tip).clicked()
+        if ui.button("🗁 Browse").on_hover_text(tip).clicked()
             && let Some(path) = self.browse(text)
         {
             *text = path.display().to_string();

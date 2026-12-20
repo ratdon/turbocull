@@ -296,7 +296,7 @@ fn direct_mode_hides_sync_and_database_controls_unless_the_setting_shows_them() 
     frame_with(&mut app, &context, Vec::new());
     assert!(!shown(&context, "Cancel Scan"));
     assert_eq!(commands().bottom(), idle.bottom());
-    for hidden in ["Sync Now", "Database ⏷", "Discard Saved State..."] {
+    for hidden in ["Sync Now", "Database ⏷", "Discard Saved State"] {
         assert!(!shown(&context, hidden), "{hidden}");
     }
     // The Sync Now key does nothing: the command is unavailable.
@@ -313,9 +313,9 @@ fn direct_mode_hides_sync_and_database_controls_unless_the_setting_shows_them() 
     assert!(!shown(&context, "Sync Now"));
     click(&mut app, &context, "Database ⏷");
     for item in [
-        "Save Decisions Copy to Folder...",
-        "Merge Decisions From File...",
-        "Local Decision Copies...",
+        "Save Decisions Copy to Folder",
+        "Merge Decisions From File",
+        "Local Decision Copies",
     ] {
         assert!(shown(&context, item), "{item}");
     }
@@ -335,12 +335,12 @@ fn direct_mode_hides_sync_and_database_controls_unless_the_setting_shows_them() 
         Err("Decisions are saved in the folder's .turbocull.db; nothing to sync")
     );
     click(&mut app, &context, "XMP ⏷");
-    assert!(shown(&context, "Import Ratings and Keep Flags..."));
+    assert!(shown(&context, "Import Ratings and Keep Flags"));
     click(&mut app, &context, "Whole folder");
     assert!(app.xmp_whole_folder && app.xmp_confirm.is_none());
     click(&mut app, &context, "Selected photos");
     assert!(!app.xmp_whole_folder && app.xmp_confirm.is_none());
-    click(&mut app, &context, "Import Ratings and Keep Flags...");
+    click(&mut app, &context, "Import Ratings and Keep Flags");
     assert!(!shown(&context, "Whole folder"));
     assert_eq!(
         app.xmp_confirm.take(),

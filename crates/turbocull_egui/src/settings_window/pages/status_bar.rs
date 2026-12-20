@@ -8,7 +8,7 @@ pub(super) fn status_bar_rows(ui: &mut egui::Ui, status: &mut StatusBarSettings,
     row(ui, advanced, "Status bar messages", |ui| {
         ui.checkbox(
             &mut status.messages,
-            "Show messages (job done, sync, review)",
+            "Show messages\n(job done, sync, review)",
         )
         .on_hover_text("Errors always show in the status bar.");
     });

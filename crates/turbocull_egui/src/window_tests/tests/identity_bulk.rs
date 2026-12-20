@@ -46,8 +46,8 @@ fn bulk_identity_confirmation_cancel_and_both_choices_reach_every_page() {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     for (button, expected) in [
-        ("Apply to all: Same Photo...", 5),
-        ("Apply to all: New Occupant...", 0),
+        ("Apply to all: Same Photo", 5),
+        ("Apply to all: New Occupant", 0),
     ] {
         let root = scratch("bulk-identity-window");
         let mut app = pending_app(&root);

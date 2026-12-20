@@ -343,7 +343,7 @@ impl GridState {
         self.columns
     }
 
-    /// Grid rows drawn in the last frame.
+    /// Grid rows fully visible in the last frame.
     #[cfg(test)]
     pub(super) fn visible_rows(&self) -> Range<usize> {
         self.visible_rows.clone()

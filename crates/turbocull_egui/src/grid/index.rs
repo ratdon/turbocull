@@ -172,7 +172,7 @@ impl DesktopApp {
                 monitor.x.to_bits(),
                 monitor.y.to_bits(),
                 context.pixels_per_point().to_bits(),
-                line_height(ui).to_bits(),
+                row_step.to_bits(),
             ],
             [
                 self.settings.thumbnail_width,

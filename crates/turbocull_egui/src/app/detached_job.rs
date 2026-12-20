@@ -266,7 +266,7 @@ pub(crate) fn detached_job_row(ui: &mut eframe::egui::Ui, job: Option<&DetachedJ
     if job.cleanup.is_some() {
         ui.horizontal(|ui| {
             ui.spinner();
-            ui.label(format!("Closing {name}..."));
+            ui.label(format!("Closing {name}"));
         });
     } else if job.session.is_some() {
         ui.weak(format!("{label} on {name} waits for your answer."));

@@ -67,7 +67,7 @@ impl DesktopApp {
                     if ui.button(format!("Keep Aside and {verb}")).clicked() {
                         answer = Some(Answer::KeepAside);
                     }
-                    if ui.button("Delete...").clicked() {
+                    if ui.button("Delete").clicked() {
                         prompt.confirm_delete = true;
                     }
                     if ui.button("Cancel").clicked() {
@@ -128,7 +128,7 @@ impl DesktopApp {
             "This folder's decisions from an earlier session on this computer were resumed",
         );
         if ui
-            .small_button("Discard Saved State...")
+            .small_button("Discard Saved State")
             .on_hover_text("Forget this computer's saved decisions for this folder and reopen it from its .turbocull.db")
             .clicked()
         {
