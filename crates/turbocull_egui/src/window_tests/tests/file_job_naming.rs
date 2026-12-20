@@ -198,14 +198,7 @@ fn copy_creates_leaf_folders_from_template_when_root_exists() {
         app.job_error
     );
     assert!(app.pending_job.is_some());
-    // Wait for job to complete
-    let start = std::time::Instant::now();
-    while app.pending_job.is_some() {
-        let mut output = context.run_ui(Default::default(), |ui| app.check_job(ui));
-        output.textures_delta.clear();
-        assert!(start.elapsed() < Duration::from_secs(10), "job timed out");
-        std::thread::yield_now();
-    }
+    super::file_jobs::wait_for_file_job(&mut app, &context);
     assert!(app.job_error.is_none(), "{:?}", app.job_error);
     // Verify leaf folder was created and file copied there
     let leaf_folder = destination.join("2026-09-29");

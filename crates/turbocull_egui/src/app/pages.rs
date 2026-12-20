@@ -465,15 +465,22 @@ impl DesktopApp {
             .selected_groups
             .iter()
             .cloned()
-            .chain(ids)
-            .take(MAX_STACK_REQUEST)
+            .chain(ids.into_iter().take(MAX_STACK_REQUEST))
             .collect();
-        match folder.read_stack_summaries(&ids, self.page_load.read_wait) {
+        let summaries =
+            ids.chunks(MAX_STACK_REQUEST)
+                .try_fold(HashMap::new(), |mut summaries, batch| {
+                    summaries.extend(
+                        folder
+                            .read_stack_summaries(batch, self.page_load.read_wait)?
+                            .into_iter()
+                            .map(|summary| (summary.id.clone(), summary)),
+                    );
+                    Ok::<_, FolderSessionError>(summaries)
+                });
+        match summaries {
             Ok(summaries) => {
-                self.group_summaries = summaries
-                    .into_iter()
-                    .map(|summary| (summary.id.clone(), summary))
-                    .collect();
+                self.group_summaries = summaries;
                 let known = &self.group_summaries;
                 self.selected_groups.retain(|id| known.contains_key(id));
             }

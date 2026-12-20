@@ -356,6 +356,7 @@ fn step_zoom_pan_keys_and_initial_views_follow_the_displayed_photo() {
     render(&mut app, tap(Key::ArrowRight, Modifiers::NONE));
     assert_eq!(app.zoom_follow, Some(InitialView::FitWidth));
     settle(&mut app, &mut render, "b.jpg");
+    let b = app.selected_photo.clone().unwrap();
     let portrait = app.viewer_view().unwrap();
     assert_eq!(
         app.zoom,
@@ -424,12 +425,6 @@ fn step_zoom_pan_keys_and_initial_views_follow_the_displayed_photo() {
         .clone()
         .unwrap();
     let a = app.selected_photo.clone().unwrap();
-    let b = app
-        .photo_page
-        .iter()
-        .find(|photo| photo.relative_path == "b.jpg")
-        .unwrap()
-        .clone();
     // Evict offscreen entries but keep the displayed backing to exercise a real cache miss.
     app.pinned_previews.trim(None);
     let b_key = preview_key(&b);

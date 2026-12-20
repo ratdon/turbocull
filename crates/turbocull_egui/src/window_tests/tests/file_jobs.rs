@@ -3,6 +3,23 @@
 use super::*;
 use crate::commands::Command;
 
+pub(super) fn wait_for_file_job(app: &mut DesktopApp, context: &eframe::egui::Context) {
+    let start = Instant::now();
+    while app.pending_job.is_some() {
+        let mut output = context.run_ui(Default::default(), |ui| app.check_job(ui));
+        output.textures_delta.clear();
+        assert!(
+            start.elapsed() < Duration::from_secs(10),
+            "{} timed out (progress: {:?}, unavailable: {:?})",
+            app.job_label,
+            app.job_progress,
+            app.destination_unavailable_path,
+        );
+        // The real UI does not busy-poll a worker running at lower OS priority.
+        std::thread::sleep(Duration::from_millis(2));
+    }
+}
+
 #[test]
 fn culling_continues_during_a_file_job_except_for_its_busy_photos() {
     let _preview_guard = PREVIEW_TEST_LOCK
@@ -224,18 +241,7 @@ fn file_jobs_create_folders_copy_move_and_rename_from_the_window() {
     assert!(app.folder.is_some() && app.pending_job.is_none());
     app.settings.read_only_targets = false;
 
-    let wait = |app: &mut DesktopApp| {
-        let start = std::time::Instant::now();
-        while app.pending_job.is_some() {
-            let mut output = context.run_ui(Default::default(), |ui| app.check_job(ui));
-            output.textures_delta.clear();
-            assert!(
-                start.elapsed() < Duration::from_secs(10),
-                "file job timed out"
-            );
-            std::thread::yield_now();
-        }
-    };
+    let wait = |app: &mut DesktopApp| wait_for_file_job(app, &context);
     let run = |app: &mut DesktopApp, create: bool| {
         app.start_transfer_in(destination.clone(), create, locks.clone());
         assert!(app.folder.is_some() && app.pending_job.is_some());
@@ -533,13 +539,7 @@ fn copy_runs_beside_a_conversion_of_the_open_folder() {
         app.pending_job.is_some(),
         "the copy starts during the conversion"
     );
-    let start = std::time::Instant::now();
-    while app.pending_job.is_some() {
-        let mut output = context.run_ui(Default::default(), |ui| app.check_job(ui));
-        output.textures_delta.clear();
-        assert!(start.elapsed() < Duration::from_secs(10), "copy timed out");
-        std::thread::yield_now();
-    }
+    wait_for_file_job(&mut app, &context);
     assert!(app.job_error.is_none(), "{:?}", app.job_error);
     assert!(
         app.job_message

@@ -380,6 +380,13 @@ fn groups_are_made_collapsed_selected_and_edited_whole_from_the_window() {
     app.select_in_grid(cover.clone(), grid::SelectMode::Only);
     assert!(app.tile_selected(&cover));
     assert_eq!(app.job_targets().unwrap().len(), 3);
+    // Stale group IDs sort before the real group, putting its members in the next batch.
+    app.selected_groups
+        .extend((0..MAX_STACK_REQUEST).map(|index| format!("!stale-{index}")));
+    assert_eq!(app.job_targets().unwrap().len(), 3);
+    app.refresh_group_summaries();
+    assert_eq!(app.selected_groups, BTreeSet::from([burst.clone()]));
+    assert_eq!(app.group_summaries[&burst].members.found, 3);
     app.edit_selection(BulkEdit::ToggleKeep);
     assert_eq!(app.group_summaries[&burst].members.tagged, 3);
     let saved = app

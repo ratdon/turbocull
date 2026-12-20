@@ -418,7 +418,9 @@ fn panes_page(ui: &mut egui::Ui, dialog: &mut SettingsDialog) {
         }
         // A fixed column grid, so the rows below never draw over a wrapped line.
         row(ui, true, "Info bar shows", |ui| {
-            egui::Grid::new("settings-info-fields").num_columns(3).show(ui, |ui| {
+            let column = ((ui.available_width() - 2.0 * ui.spacing().item_spacing.x) / 3.0)
+                .max(ui.spacing().interact_size.y);
+            egui::Grid::new("settings-info-fields").num_columns(3).max_col_width(column).show(ui, |ui| {
                 for (index, field) in InfoField::ALL.into_iter().enumerate() {
                     let mut on = draft.layout.info_fields.contains(field);
                     if ui.checkbox(&mut on, field.label()).changed() {

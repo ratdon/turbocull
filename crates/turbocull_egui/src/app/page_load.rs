@@ -286,12 +286,16 @@ impl DesktopApp {
             return None;
         }
         let extent = self.neighbour_page_extent();
-        let page_end = page_start.saturating_add(REVIEW_PAGE_LIMIT).min(listed);
+        let page_end = match side {
+            PageSide::Before => position,
+            _ => page_start.saturating_add(REVIEW_PAGE_LIMIT).min(listed),
+        };
         let from = page_start.saturating_sub(extent);
         let to = page_end.saturating_add(extent).min(listed);
         Some(ListedSlice {
             keys: keys[from..to].to_vec(),
             start: page_start - from,
+            len: page_end - page_start,
             page_start,
             listed,
         })

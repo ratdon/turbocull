@@ -70,6 +70,8 @@ pub struct ListedSlice {
     pub keys: Vec<PhotoRecordKey>,
     /// Where the page starts inside `keys`.
     pub start: usize,
+    /// How many keys are in the page itself, excluding both sets of neighbours.
+    pub len: usize,
     /// Where the page starts in the whole listing.
     pub page_start: usize,
     /// How many keys the whole listing has.

@@ -590,6 +590,7 @@ Real camera samples verify every claim; synthetic files test only the container 
   - Collapsed covers look stacked and show the highest rating and any Keep flag across all members, including filtered-out photos. **All** under the flag means every member is kept; **All** under the star means every member is rated, not necessarily equally. Expanded tiles show individual decisions and their zero-based position in the group.
   - Fullscreen navigation and its filmstrip follow every matching photo in sort order without changing saved collapse states. The strip keeps its width even when only one thumbnail is available.
 - **STK-08** `0`-`5` and `.` apply to the current selection. A selected group affects all members, expanded or collapsed. An individually selected photo affects only that photo. No Shift modifier. Show whole-group scope and mixed ratings/tags, also when filters hide some members.
+  - Resolve selected group summaries and members in bounded requests, without capping how many groups can be selected.
 - **STK-09** **Bulk tagging (`.`):** if any selected photo is unflagged, flag all. If all are flagged, clear all. Never invert each flag independently. Ratings stay unchanged.
 - **STK-10** **Bulk rating (`0`-`5`):** set every selected photo to that rating, replacing mixed ratings. `0` clears stars. Keep flags stay unchanged.
 - **STK-11** Each bulk tag/rating operation is one database transaction. Future history treats it as one undo/redo step and keeps each photo's own prior state (Section 15.1).

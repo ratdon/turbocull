@@ -178,7 +178,7 @@ impl FolderSession {
     fn apply_xmp_decisions(
         &mut self,
         scope: Scope,
-        prefer_foreign: bool,
+        rebuild: bool,
         cancellation: &CancellationToken,
         mut on_progress: impl FnMut(XmpProgress),
     ) -> Result<XmpImportReport, FolderSessionError> {
@@ -217,11 +217,8 @@ impl FolderSession {
                 let text = xmp::sidecar_text(&bytes).map_err(|error| xmp_error_text(&error))?;
                 let rating = xmp::read_rating(text).map_err(|error| xmp_error_text(&error))?;
                 let keep = xmp::read_keep(text).map_err(|error| xmp_error_text(&error))?;
-                let marker = xmp::read_marker(text).map_err(|error| xmp_error_text(&error))?;
-                let wins = marker
-                    .value()
-                    .is_none_or(|stamp| stamp >= current.updated_at)
-                    || (prefer_foreign && xmp::has_extra_fields(text));
+                let wins = xmp::sidecar_decision_wins(text, current.updated_at, rebuild)
+                    .map_err(|error| xmp_error_text(&error))?;
                 Ok((rating, keep, wins))
             });
             let (rating, keep, wins) = match sidecar {

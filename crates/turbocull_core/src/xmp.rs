@@ -100,6 +100,19 @@ impl SidecarMarker {
     }
 }
 
+/// Under XMP-23, ties and unmarked sidecars win. Rebuild also trusts older sidecars
+/// that contain properties written by another tool.
+pub fn sidecar_decision_wins(
+    text: &str,
+    database_updated_at: u64,
+    rebuild: bool,
+) -> Result<bool, XmpError> {
+    Ok(read_marker(text)?
+        .value()
+        .is_none_or(|stamp| stamp >= database_updated_at)
+        || (rebuild && has_extra_fields(text)))
+}
+
 /// Where a photo's ratings sidecar lives.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum SidecarTarget {

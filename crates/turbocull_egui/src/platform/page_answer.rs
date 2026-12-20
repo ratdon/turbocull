@@ -1,7 +1,7 @@
 //! How the database worker answers a review-page load (plan B5a), on the worker's connection.
 //! Moved out of [`super::page_worker`] on 2026-11-25 to keep that file under the size limit.
 
-use turbocull_core::db::{PageRequest, PhotoPage, REVIEW_PAGE_LIMIT};
+use turbocull_core::db::{PageRequest, PhotoPage};
 use turbocull_core::review::{PhotoFilter, PhotoView, TagFilter};
 
 use super::page_worker::{PageAnswer, PageAsk, PageJob, PageOutcome};
@@ -16,7 +16,7 @@ pub(super) fn answer(
             &job.view,
             &listed.keys,
             listed.start,
-            REVIEW_PAGE_LIMIT,
+            listed.len,
             job.extent,
         )
     {

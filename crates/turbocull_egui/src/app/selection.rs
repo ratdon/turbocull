@@ -19,7 +19,9 @@ impl DesktopApp {
                 .as_ref()
                 .ok_or(FolderSessionError::DatabaseNotOpen)?;
             let ids: Vec<String> = self.selected_groups.iter().cloned().collect();
-            keys.extend(folder.read_stack_members(&ids, self.page_load.read_wait)?);
+            for batch in ids.chunks(MAX_STACK_REQUEST) {
+                keys.extend(folder.read_stack_members(batch, self.page_load.read_wait)?);
+            }
         }
         Ok(keys.into_iter().collect())
     }
@@ -31,17 +33,10 @@ impl DesktopApp {
     }
 
     fn toggle_group_selection(&mut self, id: String) -> bool {
-        if !self.selected_groups.remove(&id) {
-            if self.selected_groups.len() >= MAX_STACK_REQUEST {
-                self.selection_error = Some(format!(
-                    "At most {MAX_STACK_REQUEST} groups can be selected at once."
-                ));
-                return false;
-            }
-            self.selected_groups.insert(id);
-            return true;
+        if self.selected_groups.remove(&id) {
+            return false;
         }
-        false
+        self.selected_groups.insert(id)
     }
 
     /// Shows the member that was displayed when its group was collapsed (design Section
@@ -223,28 +218,14 @@ impl DesktopApp {
             }
             keys
         });
-        let mut groups = if replace {
-            BTreeSet::new()
-        } else {
-            self.selected_groups.clone()
-        };
-        for listed in &keys {
-            if let Some(id) = self.grid.cover_group(listed) {
-                groups.insert(id.clone());
-                if groups.len() > MAX_STACK_REQUEST {
-                    self.selection_error = Some(format!(
-                        "At most {MAX_STACK_REQUEST} groups can be selected at once."
-                    ));
-                    return;
-                }
-            }
-        }
         if replace {
             self.selection.clear();
+            self.selected_groups.clear();
         }
-        self.selected_groups = groups;
         for listed in keys {
-            if self.grid.cover_group(&listed).is_none() {
+            if let Some(id) = self.grid.cover_group(&listed) {
+                self.selected_groups.insert(id.clone());
+            } else {
                 self.selection.insert(listed);
             }
         }

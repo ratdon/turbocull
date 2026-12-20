@@ -522,12 +522,12 @@ fn info_bar_choices_form_three_columns_above_the_info_bar_rows() {
             found[0]
         })
         .collect();
-    // Field i is in column i % 3 and row i / 3.
+    // Field i is in column i % 3 and centered in row i / 3, even if its label wraps.
     for (index, rect) in boxes.iter().enumerate() {
         let column = boxes[index % 3].left();
-        let row = boxes[(index / 3) * 3].top();
+        let row = boxes[(index / 3) * 3].center().y;
         assert!((rect.left() - column).abs() < 0.5, "{index}: {boxes:?}");
-        assert!((rect.top() - row).abs() < 0.5, "{index}: {boxes:?}");
+        assert!((rect.center().y - row).abs() < 0.5, "{index}: {boxes:?}");
     }
     assert!(boxes[0].right() <= boxes[1].left() && boxes[1].right() <= boxes[2].left());
     let lowest = boxes.iter().map(Rect::bottom).fold(f32::MIN, f32::max);
