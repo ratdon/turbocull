@@ -88,10 +88,16 @@ impl DesktopApp {
             .ok_or(FolderSessionError::DatabaseNotOpen)
     }
 
+    pub(crate) fn navigation_view(&self) -> turbocull_core::review::PhotoView {
+        let mut view = self.photo_view;
+        view.stacks &= !self.layout.fullscreen;
+        view
+    }
+
     /// The view index of `cursor`, read through the database worker (plan B5f-2).
     pub(crate) fn read_position(&self, cursor: &PhotoCursor) -> Result<usize, FolderSessionError> {
         self.reading_folder()?.read_view_position(
-            &self.photo_view,
+            &self.navigation_view(),
             cursor,
             self.page_load.read_wait,
         )
@@ -104,7 +110,7 @@ impl DesktopApp {
         limit: usize,
     ) -> Result<Vec<ReviewablePhoto>, FolderSessionError> {
         self.reading_folder()?.read_view_range(
-            &self.photo_view,
+            &self.navigation_view(),
             offset,
             limit,
             self.page_load.read_wait,
@@ -114,7 +120,7 @@ impl DesktopApp {
     /// How many photos the view lists, read through the database worker.
     pub(crate) fn read_count(&self) -> Result<usize, FolderSessionError> {
         self.reading_folder()?
-            .read_view_count(&self.photo_view, self.page_load.read_wait)
+            .read_view_count(&self.navigation_view(), self.page_load.read_wait)
     }
 
     /// A page of at most `limit` photos, read through the database worker.
@@ -124,7 +130,7 @@ impl DesktopApp {
         limit: usize,
     ) -> Result<PhotoPage, FolderSessionError> {
         self.reading_folder()?.read_view_page(
-            &self.photo_view,
+            &self.navigation_view(),
             PageAsk::from_request(request),
             limit,
             self.page_load.read_wait,
@@ -156,7 +162,7 @@ impl DesktopApp {
 
     fn load_page(&mut self, ask: PageAsk, target: PageTarget) -> bool {
         let job = PageJob {
-            view: self.photo_view,
+            view: self.navigation_view(),
             listed: self.listed_slice(&ask),
             ask,
             extent: self.neighbour_page_extent(),

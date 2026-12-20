@@ -28,7 +28,7 @@ use viewer::ViewerSettings;
 const MIB: u64 = 1024 * 1024;
 const GIB: u64 = 1024 * MIB;
 /// The version written by this build. Compatible fields are loaded across versions.
-pub const VERSION: u64 = 24;
+pub const VERSION: u64 = 25;
 pub const MAX_DOCUMENT_BYTES: usize = 64 * 1024;
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CollisionAction {

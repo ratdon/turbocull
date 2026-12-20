@@ -55,7 +55,7 @@ TurboCull is written in Rust with an [egui](https://github.com/emilk/egui) deskt
 
 ## Screenshots
 
-[![TurboCull showing bursts grouped into sets of five beside a woodpecker preview](website/images/burst-grid.jpg)](website/images/full/burst-grid.jpg)
+[![A collapsed group of five burst shots beside a woodpecker preview](website/images/burst-grid.jpg)](website/images/full/burst-grid.jpg)
 
 These screenshots show embedded RAW previews. Select an image to see it at full resolution.
 

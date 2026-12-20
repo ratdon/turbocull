@@ -28,6 +28,8 @@ pub enum StatusElement {
     Position,
     ScanCounts,
     SavedState,
+    MemberPosition,
+    GroupPosition,
     Selection,
     HeldState,
     PhotoDetails,
@@ -42,10 +44,12 @@ pub enum StatusElement {
 
 impl StatusElement {
     /// Default folder-row order, left to right.
-    pub const FOLDER_ROW: [Self; 4] = [
+    pub const FOLDER_ROW: [Self; 6] = [
         Self::Position,
         Self::ScanCounts,
         Self::SavedState,
+        Self::MemberPosition,
+        Self::GroupPosition,
         Self::Selection,
     ];
     /// Default photo-row order, left to right.
@@ -83,6 +87,8 @@ impl StatusElement {
             Self::Position => "Folder name, photo position and count",
             Self::ScanCounts => "Scan counts",
             Self::SavedState => "Saved state",
+            Self::MemberPosition => "Photo position in group (starts at 0)",
+            Self::GroupPosition => "Group position and count",
             Self::Selection => "Selection summary, Select all, Clear",
             Self::HeldState => "Held photo state",
             Self::PhotoDetails => "Photo details",
@@ -101,6 +107,8 @@ impl StatusElement {
             Self::Position => "position",
             Self::ScanCounts => "scan_counts",
             Self::SavedState => "saved_state",
+            Self::MemberPosition => "member_position",
+            Self::GroupPosition => "group_position",
             Self::Selection => "selection",
             Self::HeldState => "held_state",
             Self::PhotoDetails => "photo_details",
@@ -289,7 +297,9 @@ mod tests {
             [
                 StatusElement::Position,
                 StatusElement::ScanCounts,
-                StatusElement::SavedState
+                StatusElement::SavedState,
+                StatusElement::MemberPosition,
+                StatusElement::GroupPosition
             ]
         );
         assert_eq!(
@@ -321,7 +331,9 @@ mod tests {
             [
                 StatusElement::Position,
                 StatusElement::SavedState,
-                StatusElement::ScanCounts
+                StatusElement::ScanCounts,
+                StatusElement::MemberPosition,
+                StatusElement::GroupPosition
             ]
         );
         assert_eq!(settings.photo_row[8].element, StatusElement::EditTarget);

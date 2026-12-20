@@ -455,13 +455,19 @@ impl DesktopApp {
             .iter()
             .chain(self.grid.listed())
             .filter_map(|photo| photo.stack_id.clone())
-            .chain(self.selected_groups.iter().cloned())
+            .filter(|id| !self.selected_groups.contains(id))
             .collect();
-        if ids.is_empty() {
+        if ids.is_empty() && self.selected_groups.is_empty() {
             self.group_summaries.clear();
             return;
         }
-        let ids: Vec<String> = ids.into_iter().take(MAX_STACK_REQUEST).collect();
+        let ids: Vec<String> = self
+            .selected_groups
+            .iter()
+            .cloned()
+            .chain(ids)
+            .take(MAX_STACK_REQUEST)
+            .collect();
         match folder.read_stack_summaries(&ids, self.page_load.read_wait) {
             Ok(summaries) => {
                 self.group_summaries = summaries

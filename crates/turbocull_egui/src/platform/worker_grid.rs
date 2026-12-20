@@ -24,7 +24,7 @@ pub enum GridAsk {
 
 #[derive(Debug)]
 pub enum GridAnswer {
-    IndexPage(Vec<(PhotoRecordKey, PhotoCursor)>),
+    IndexPage(Vec<turbocull_core::db::GridIndexEntry>),
     Records(Vec<ReviewablePhoto>),
 }
 
@@ -51,7 +51,7 @@ pub(super) fn answer(
 ) -> Result<GridAnswer, FolderSessionError> {
     match ask {
         GridAsk::IndexPage { view, after, limit } => session
-            .reviewable_root_photo_index_page(&view, after.as_ref(), limit)
+            .grid_index_page(&view, after.as_ref(), limit)
             .map(GridAnswer::IndexPage),
         GridAsk::Records(keys) => session
             .reviewable_photos_by_keys(&keys)

@@ -30,6 +30,39 @@ fn a_listed_window_is_the_page_the_view_query_returns() {
     let view = grouped;
     let keys = fixture.database.reviewable_root_photo_index(&view).unwrap();
     assert!(keys.len() < 12, "the collapsed group is hidden");
+    let mut entries = Vec::new();
+    let mut after = None;
+    loop {
+        let page = fixture
+            .database
+            .grid_index_page(&view, after.as_ref(), 3)
+            .unwrap();
+        let Some(last) = page.last() else { break };
+        after = Some(last.cursor.clone());
+        entries.extend(page);
+    }
+    assert_eq!(entries.len(), 12);
+    assert_eq!(
+        entries
+            .iter()
+            .filter(|row| row.visible && row.collapsed)
+            .count(),
+        1
+    );
+    assert_eq!(
+        entries
+            .iter()
+            .filter(|row| row.stack_id.as_deref() == Some("g1"))
+            .count(),
+        4
+    );
+    assert!(
+        entries
+            .iter()
+            .filter(|row| row.visible)
+            .map(|row| &row.key)
+            .eq(&keys)
+    );
     let listed: Vec<String> = keys.iter().map(|key| key.relative_path.clone()).collect();
     for limit in [1, 3, 5, REVIEW_PAGE_LIMIT] {
         for extent in [0, 2, 4] {

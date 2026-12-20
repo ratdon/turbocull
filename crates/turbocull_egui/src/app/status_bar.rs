@@ -1,5 +1,5 @@
 //! The bottom status bar, one row per purpose (owner decision 2026-10-19 (c)): errors, then
-//! messages (each row only while it has text), then the folder and selection row, then the
+//! messages (each row only while it has text), then positions, scan and selection, then the
 //! displayed photo. Failures also open an OK dialog; this row keeps them visible afterwards.
 
 use super::folder_bar::folder_label;
@@ -45,6 +45,38 @@ pub(super) fn message_row(ui: &mut egui::Ui, message: &mut Option<String>, error
     }
 }
 
+fn status_line(
+    ui: &mut egui::Ui,
+    left: Vec<StatusElement>,
+    right: Vec<StatusElement>,
+    mut draw: impl FnMut(&mut egui::Ui, StatusElement, bool) -> bool,
+) {
+    ui.horizontal(|ui| {
+        let rtl = egui::Layout::right_to_left(egui::Align::Center).with_main_wrap(true);
+        ui.with_layout(rtl, |ui| {
+            let mut drawn = false;
+            for element in right.into_iter().rev() {
+                drawn |= draw(ui, element, drawn);
+            }
+            if left.is_empty() {
+                return;
+            }
+            // Avoid wrapping the left side into a sliver beside a long selection.
+            if ui.available_size_before_wrap().x < ui.available_width() / 3.0 {
+                ui.end_row();
+                ui.set_row_height(ui.spacing().interact_size.y);
+            }
+            let ltr = egui::Layout::left_to_right(egui::Align::Center).with_main_wrap(true);
+            ui.with_layout(ltr, |ui| {
+                let mut drawn = false;
+                for element in left {
+                    drawn |= draw(ui, element, drawn);
+                }
+            });
+        });
+    });
+}
+
 impl DesktopApp {
     pub(crate) fn status_bar(&mut self, ui: &mut egui::Ui, act: &mut FrameActions) {
         egui::Panel::bottom("status-bar").show(ui, |ui| {
@@ -78,48 +110,57 @@ impl DesktopApp {
                     ui.separator();
                 }
             }
-            let any = |row| {
-                [StatusSide::Left, StatusSide::Right]
-                    .into_iter()
-                    .any(|side| !self.settings.status_bar.shown(row, side).is_empty())
-            };
-            let folder_row = any(StatusRow::Folder);
-            let photo_row = any(StatusRow::Photo);
-            if folder_row && (self.folder.is_some() || self.scan_text().is_some()) {
-                ui.horizontal(|ui| self.folder_row(ui, act));
-            }
-            if photo_row && self.folder.is_some() && self.selected_review.is_none() {
-                if folder_row {
-                    ui.separator();
-                }
-                ui.horizontal(|ui| self.photo_row(ui, act));
+            let folder_row = self.folder_rows(ui, act);
+            if self.folder.is_some() && self.selected_review.is_none() {
+                self.photo_row(ui, act, folder_row);
             }
         });
     }
 
-    /// Left side in the user's order, then the right side right-aligned in the user's order
-    /// (owner decision 2026-10-26 (h)). A separator goes between two drawn elements.
-    fn folder_row(&mut self, ui: &mut egui::Ui, act: &mut FrameActions) {
-        let left = self
+    fn folder_rows(&mut self, ui: &mut egui::Ui, act: &mut FrameActions) -> bool {
+        let (positions, details): (Vec<_>, Vec<_>) = self
             .settings
             .status_bar
-            .shown(StatusRow::Folder, StatusSide::Left);
-        let right = self
+            .shown(StatusRow::Folder, StatusSide::Left)
+            .into_iter()
+            .filter(|&element| match element {
+                StatusElement::Position => self.folder.is_some(),
+                StatusElement::ScanCounts => self.scan_text().is_some(),
+                StatusElement::SavedState => self.shows_saved_state(),
+                _ => self.group_position_text(element).is_some(),
+            })
+            .partition(|element| {
+                !matches!(
+                    element,
+                    StatusElement::ScanCounts | StatusElement::SavedState
+                )
+            });
+        let mut right = self
             .settings
             .status_bar
             .shown(StatusRow::Folder, StatusSide::Right);
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let mut drawn = false;
-            for element in right.into_iter().rev() {
-                drawn = self.folder_element(ui, act, element, drawn) || drawn;
-            }
-            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                let mut drawn = false;
-                for element in left {
-                    drawn = self.folder_element(ui, act, element, drawn) || drawn;
+        if self.folder.is_none() {
+            right.clear();
+        }
+        let has_positions = !positions.is_empty();
+        if has_positions {
+            ui.horizontal_wrapped(|ui| {
+                for (index, element) in positions.into_iter().enumerate() {
+                    self.folder_element(ui, act, element, index != 0);
                 }
+                ui.separator();
             });
-        });
+        }
+        let has_details = !details.is_empty() || !right.is_empty();
+        if has_details {
+            if has_positions {
+                ui.separator();
+            }
+            status_line(ui, details, right, |ui, element, separate| {
+                self.folder_element(ui, act, element, separate)
+            });
+        }
+        has_positions || has_details
     }
 
     /// Draws one folder-row element; `false` when it had nothing to show.
@@ -145,7 +186,7 @@ impl DesktopApp {
                     ui.set_max_width(ui.available_width() / 2.0);
                     folder_label(ui, folder.folder());
                 });
-                let Some(count) = self.grid.count() else {
+                let Some(count) = self.grid.photo_count() else {
                     return true;
                 };
                 ui.separator();
@@ -157,6 +198,13 @@ impl DesktopApp {
                         format!("; loading {tiles} per screen view")
                     }),
                 ));
+            }
+            StatusElement::MemberPosition | StatusElement::GroupPosition => {
+                let Some(text) = self.group_position_text(element) else {
+                    return false;
+                };
+                separator(ui);
+                ui.weak(text);
             }
             StatusElement::ScanCounts => {
                 let Some(text) = self.scan_text() else {
@@ -186,7 +234,7 @@ impl DesktopApp {
 
     /// The displayed photo: held state, details, zoom and detail decoding on the left; what
     /// rating keys change on the right. Order and visibility follow the settings.
-    fn photo_row(&self, ui: &mut egui::Ui, act: &mut FrameActions) {
+    fn photo_row(&self, ui: &mut egui::Ui, act: &mut FrameActions, separate: bool) {
         let left = self
             .settings
             .status_bar
@@ -195,17 +243,14 @@ impl DesktopApp {
             .settings
             .status_bar
             .shown(StatusRow::Photo, StatusSide::Right);
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let mut drawn = false;
-            for element in right.into_iter().rev() {
-                drawn = self.photo_element(ui, act, element, drawn) || drawn;
-            }
-            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                let mut drawn = false;
-                for element in left {
-                    drawn = self.photo_element(ui, act, element, drawn) || drawn;
-                }
-            });
+        if left.is_empty() && right.is_empty() {
+            return;
+        }
+        if separate {
+            ui.separator();
+        }
+        status_line(ui, left, right, |ui, element, separate| {
+            self.photo_element(ui, act, element, separate)
         });
     }
 
@@ -342,15 +387,27 @@ impl DesktopApp {
             .collect()
     }
 
-    /// "Photo N of M" in the current sort and filter, or "K of M selected" for more than one
-    /// selected photo (owner decision 2026-10-26).
+    pub(crate) fn group_position_text(&self, element: StatusElement) -> Option<String> {
+        if !self.photo_view.stacks {
+            return None;
+        }
+        let (member, size, number, total) =
+            self.grid.group_position(self.selected_photo.as_ref()?)?;
+        match element {
+            StatusElement::MemberPosition => Some(format!("In group {member} of {size}")),
+            StatusElement::GroupPosition => Some(format!("Group {number} of {total}")),
+            _ => None,
+        }
+    }
+
+    /// Count matching photos, not just the visible covers of collapsed groups.
     pub(crate) fn position_text(&self, count: usize) -> String {
         if self.selection.len() > 1 {
             return format!("{} of {count} selected", self.selection.len());
         }
         self.selected_photo
             .as_ref()
-            .and_then(|photo| self.grid.index_position(&photo.relative_path))
+            .and_then(|photo| self.grid.photo_position(&photo.relative_path))
             .map_or_else(
                 || format!("{count} photo(s)"),
                 |index| format!("Photo {} of {count}", index + 1),
@@ -362,26 +419,31 @@ impl DesktopApp {
         if progress.entries == 0 && !progress.complete {
             return None;
         }
-        let missing = if progress.complete {
-            format!(", {} missing (complete)", progress.missing)
-        } else {
-            String::new()
-        };
-        let unreadable = if progress.invalid == 0 {
-            String::new()
-        } else {
-            format!(" ({} unreadable)", progress.invalid)
-        };
-        Some(format!(
-            "Scan: {} new, {} existing ({} not re-read), {} conflicts, {} unknown, {} by name{unreadable}, {} other{missing}",
-            progress.inserted,
-            progress.existing,
-            progress.unchanged,
-            progress.conflicts,
-            progress.unknown,
-            progress.name_keyed,
-            progress.skipped,
-        ))
+        let mut text = format!(
+            "Scan: {} new, {} existing",
+            progress.inserted, progress.existing
+        );
+        if progress.unchanged > 0 && progress.unchanged < progress.existing {
+            text.push_str(&format!(" ({} not re-read)", progress.unchanged));
+        }
+        for (count, label) in [
+            (progress.conflicts, "conflicts"),
+            (progress.unknown, "unknown"),
+            (progress.name_keyed, "by name"),
+            (progress.invalid, "unreadable"),
+            (progress.skipped, "other"),
+        ] {
+            if count > 0 {
+                text.push_str(&format!(", {count} {label}"));
+            }
+        }
+        if progress.complete {
+            if progress.missing > 0 {
+                text.push_str(&format!(", {} missing", progress.missing));
+            }
+            text.push_str(" (complete)");
+        }
+        Some(text)
     }
 
     /// Selection summary with Select all and Clear, drawn right to left.

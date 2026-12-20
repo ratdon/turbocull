@@ -112,6 +112,30 @@ impl LocalDatabase {
         after: Option<&PhotoCursor>,
         limit: usize,
     ) -> Result<Vec<(PhotoRecordKey, PhotoCursor)>, DatabaseError> {
+        Ok(self
+            .index_page(view, after, limit, false)?
+            .into_iter()
+            .map(|entry| (entry.key, entry.cursor))
+            .collect())
+    }
+
+    /// Page through matching photos before collapse, retaining each tile's visibility.
+    pub fn grid_index_page(
+        &self,
+        view: &PhotoView,
+        after: Option<&PhotoCursor>,
+        limit: usize,
+    ) -> Result<Vec<GridIndexEntry>, DatabaseError> {
+        self.index_page(view, after, limit, true)
+    }
+
+    fn index_page(
+        &self,
+        view: &PhotoView,
+        after: Option<&PhotoCursor>,
+        limit: usize,
+        include_hidden: bool,
+    ) -> Result<Vec<GridIndexEntry>, DatabaseError> {
         if !self.bound {
             return Err(DatabaseError::UnboundFolder);
         }
@@ -119,10 +143,13 @@ impl LocalDatabase {
             Some(cursor) => PageRequest::After(cursor),
             None => PageRequest::First,
         };
-        let query = view_query(view, request);
+        let query = listing_query(view, request, include_hidden);
         let sql = format!(
-            "SELECT {columns} {body} {order} LIMIT :limit",
-            columns = record_names(),
+            "SELECT metadata_hash, path, sort_key, stack_id, tile_visible,
+                    CASE WHEN :stacks AND stack_id IS NOT NULL THEN
+                        EXISTS (SELECT 1 FROM stacks WHERE id = stack_id AND collapsed = 1)
+                    ELSE 0 END
+             {body} {order} LIMIT :limit",
             body = query.body,
             order = query.order,
         );
@@ -144,14 +171,20 @@ impl LocalDatabase {
                 ":limit": limit,
             },
             |row| {
-                let (photo, cursor) = photo_from_row(row)?;
-                Ok((
-                    PhotoRecordKey {
-                        metadata_hash: photo.metadata_hash,
-                        relative_path: photo.relative_path,
+                let relative_path: String = row.get(1)?;
+                Ok(GridIndexEntry {
+                    key: PhotoRecordKey {
+                        metadata_hash: row.get(0)?,
+                        relative_path: relative_path.clone(),
                     },
-                    cursor,
-                ))
+                    cursor: PhotoCursor {
+                        sort_key: row.get(2)?,
+                        relative_path,
+                    },
+                    stack_id: row.get(3)?,
+                    visible: row.get(4)?,
+                    collapsed: row.get(5)?,
+                })
             },
         )?;
         rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
@@ -411,6 +444,14 @@ pub(super) struct ViewQuery<'a> {
 }
 
 pub(super) fn view_query<'a>(view: &PhotoView, request: PageRequest<'a>) -> ViewQuery<'a> {
+    listing_query(view, request, false)
+}
+
+fn listing_query<'a>(
+    view: &PhotoView,
+    request: PageRequest<'a>,
+    include_hidden: bool,
+) -> ViewQuery<'a> {
     let ascending = view.order.direction == SortDirection::Ascending;
     let (forward, backward) = if ascending { (">", "<") } else { ("<", ">") };
     let (cursor_sql, reverse, cursor) = match request {
@@ -453,10 +494,15 @@ pub(super) fn view_query<'a>(view: &PhotoView, request: PageRequest<'a>) -> View
         ("ASC", "ASC")
     };
     let body = format!(
-        "FROM (SELECT {columns}
+        "FROM (SELECT {columns}, {stacks} AS tile_visible
                    FROM photos JOIN local_photo_versions AS versions USING (relative_path)
-                   WHERE {REVIEWABLE_ROOT} AND {FILTER} AND {stacks})
-             WHERE {cursor_sql}",
+                   WHERE {REVIEWABLE_ROOT} AND {FILTER})
+             WHERE {cursor_sql}{visibility}",
+        visibility = if include_hidden {
+            ""
+        } else {
+            " AND tile_visible"
+        },
         columns = record_columns(Some(sort_key_sql(view.order.field))),
         stacks = stack_presentation_sql(),
     );

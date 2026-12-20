@@ -179,7 +179,7 @@ impl DesktopApp {
             ));
             return;
         }
-        self.grid.invalidate_for_scan_batch();
+        self.grid.invalidate_preserving_rows();
         self.relist_page_in_place();
         if let Some(trace) = trace {
             trace.finish(

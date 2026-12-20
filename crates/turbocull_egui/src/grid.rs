@@ -75,10 +75,21 @@ impl ScanRows {
     }
 }
 
+#[derive(Default)]
+struct GroupPositions {
+    covers: HashMap<String, String>,
+    groups: HashMap<String, (usize, usize)>,
+    // Locator -> (flat photo index, zero-based index within its group).
+    members: HashMap<String, (usize, usize)>,
+    // Each hidden child shifts subsequent tile indices by one.
+    hidden_at: Vec<usize>,
+}
+
 pub(super) struct GridState {
     /// Ordered record keys of the whole filtered view; `None` until listed again, and still
     /// growing while `index_ready` is false.
     index: Option<Vec<PhotoRecordKey>>,
+    positions: GroupPositions,
     /// Cursor for the next index page, so listing continues where it stopped.
     index_cursor: Option<PhotoCursor>,
     /// The whole view is listed; the index needs no further pages.
@@ -90,7 +101,7 @@ pub(super) struct GridState {
     /// Records for view indices `start..start + records.len()`.
     start: usize,
     records: Vec<ReviewablePhoto>,
-    /// Paint-only rows while a progressive scan batch relists the view.
+    /// Paint-only rows while a scan batch or disclosure change relists the view.
     scan_rows: Option<ScanRows>,
     pub(super) cache: ThumbnailCache<PreviewKey, CachedThumbnail>,
     /// Uploaded textures, only for the rows drawn in the last frame.
@@ -176,6 +187,7 @@ impl GridState {
         );
         Self {
             index: None,
+            positions: GroupPositions::default(),
             index_cursor: None,
             index_ready: false,
             generation: 0,
@@ -211,6 +223,7 @@ impl GridState {
     pub(super) fn invalidate(&mut self) {
         self.scan_rows = None;
         self.index = None;
+        self.positions = GroupPositions::default();
         self.index_cursor = None;
         self.index_ready = false;
         self.pending = None;
@@ -223,7 +236,7 @@ impl GridState {
         self.error = None;
     }
 
-    pub(super) fn invalidate_for_scan_batch(&mut self) {
+    pub(super) fn invalidate_preserving_rows(&mut self) {
         let count = self.count().unwrap_or_default();
         let previous = self.scan_rows.take().or_else(|| {
             (!self.records.is_empty()).then(|| ScanRows {
@@ -353,6 +366,34 @@ impl GridState {
         self.index.as_ref().map(Vec::len)
     }
 
+    pub(super) fn photo_count(&self) -> Option<usize> {
+        self.count()
+            .map(|tiles| tiles + self.positions.hidden_at.len())
+    }
+
+    pub(super) fn photo_position(&self, path: &str) -> Option<usize> {
+        if !self.index_ready {
+            return None;
+        }
+        if let Some(&(index, _)) = self.positions.members.get(path) {
+            return Some(index);
+        }
+        let tile = self.index_position(path)?;
+        Some(tile + self.positions.hidden_at.partition_point(|&at| at <= tile))
+    }
+
+    pub(super) fn group_position(
+        &self,
+        photo: &ReviewablePhoto,
+    ) -> Option<(usize, usize, usize, usize)> {
+        if !self.index_ready || self.error.is_some() {
+            return None;
+        }
+        let &(number, size) = self.positions.groups.get(photo.stack_id.as_ref()?)?;
+        let &(_, member) = self.positions.members.get(&photo.relative_path)?;
+        Some((member, size, number, self.positions.groups.len()))
+    }
+
     #[cfg(all(test, feature = "fault-injection"))]
     pub(super) fn error(&self) -> Option<&str> {
         self.error.as_deref()
@@ -361,6 +402,10 @@ impl GridState {
     /// The listed keys, in view order, once any part of the view is listed.
     pub(super) fn index_keys(&self) -> Option<&[PhotoRecordKey]> {
         self.index.as_deref()
+    }
+
+    pub(super) fn cover_group(&self, key: &PhotoRecordKey) -> Option<&String> {
+        self.positions.covers.get(&key.relative_path)
     }
 
     /// The listed index position of a locator, but only once the whole view is listed: a

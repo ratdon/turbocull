@@ -12,7 +12,7 @@ impl DesktopApp {
         self.grid.apply_budget(&self.settings);
         self.check_grid_listing(ui.ctx());
         if self.grid.scan_rows.is_none() || self.grid.count().unwrap_or_default() == 0 {
-            self.ensure_grid_index();
+            self.ensure_grid_index(ui.ctx());
         }
         if let Some(error) = &self.grid.error {
             self.grid.scan_rows = None;
@@ -166,7 +166,7 @@ impl DesktopApp {
             }
         });
         if self.grid.scan_rows.is_some() {
-            self.ensure_grid_index();
+            self.ensure_grid_index(ui.ctx());
         }
         if drawing_previous {
             return actions;
@@ -499,7 +499,11 @@ impl DesktopApp {
                 if ui
                     .selectable_label(
                         self.selected_groups.contains(&group.id),
-                        format!("Group of {}", group.members.found),
+                        if !collapsed && let Some((member, size, ..)) = self.grid.group_position(photo) {
+                            format!("{member} of {size} in group")
+                        } else {
+                            format!("Group of {}", group.members.found)
+                        },
                     )
                     .on_hover_text(format!(
                         "{}. Click to select or deselect the whole group: 0-5 and . then change every member, including ones the filter hides.{}",
@@ -514,6 +518,8 @@ impl DesktopApp {
         });
         let key = preview_key(photo);
         let texture = self.grid.textures.get(&key);
+        let collapsed = group.filter(|group| group.collapsed);
+        let backing = collapsed.map(|_| ui.painter().add(egui::Shape::Noop));
         let is_displayed = self
             .selected_photo
             .as_ref()
@@ -523,6 +529,13 @@ impl DesktopApp {
                 egui::vec2(tile[0], tile[1]),
                 egui::Layout::centered_and_justified(egui::Direction::LeftToRight),
                 |ui| {
+                    let tile = if collapsed.is_some() {
+                        let size = egui::vec2(tile[0] - 8.0, tile[1] - 8.0);
+                        ui.set_max_size(size);
+                        [size.x, size.y]
+                    } else {
+                        tile
+                    };
                     if let Some(texture) = texture {
                         let size = texture.size_vec2();
                         let scale = (tile[0] / size.x).min(tile[1] / size.y).min(1.0);
@@ -575,13 +588,34 @@ impl DesktopApp {
             ui.painter()
                 .rect_stroke(response.rect, 2.0, visuals.stroke, egui::StrokeKind::Inside);
         }
-        crate::badges::paint_corner_marks(
-            ui.painter(),
-            response.rect,
-            TILE_MARK_RADIUS,
-            photo.rating,
-            photo.tagged,
-        );
+        if let (Some(group), Some(backing)) = (collapsed, backing) {
+            let layers = [8.0, 4.0].map(|offset| {
+                egui::Shape::rect_filled(
+                    response.rect.translate(egui::Vec2::splat(offset)),
+                    2.0,
+                    if offset == 8.0 {
+                        ui.visuals().weak_text_color()
+                    } else {
+                        ui.visuals().widgets.active.bg_fill
+                    },
+                )
+            });
+            ui.painter().set(backing, egui::Shape::Vec(layers.into()));
+            crate::badges::paint_group_marks(
+                ui.painter(),
+                response.rect,
+                TILE_MARK_RADIUS,
+                group.members,
+            );
+        } else {
+            crate::badges::paint_corner_marks(
+                ui.painter(),
+                response.rect,
+                TILE_MARK_RADIUS,
+                photo.rating,
+                photo.tagged,
+            );
+        }
         let (mut show, mut toggle) = (false, false);
         if ui.is_enabled() {
             response.context_menu(|ui| {
@@ -616,6 +650,12 @@ impl DesktopApp {
             [tile[0], line],
             egui::Label::new(&photo.relative_path).truncate(),
         )
-        .on_hover_text(&photo.relative_path);
+        .on_hover_text(match collapsed {
+            Some(group) => format!(
+                "{}\n{}\nHighest rating and any Keep flag. All means every member is rated or kept, respectively. Ratings can differ.",
+                photo.relative_path, group_state_text(group)
+            ),
+            None => photo.relative_path.clone(),
+        });
     }
 }

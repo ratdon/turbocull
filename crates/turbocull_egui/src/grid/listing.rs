@@ -26,7 +26,7 @@ pub(super) enum GridPending {
 
 impl DesktopApp {
     /// Each frame: adopts the answer to the request in flight; repaints until it arrives.
-    pub(super) fn check_grid_listing(&mut self, context: &egui::Context) {
+    pub(crate) fn check_grid_listing(&mut self, context: &egui::Context) {
         let Some((generation, _)) = self.grid.pending else {
             return;
         };
@@ -87,7 +87,7 @@ impl DesktopApp {
     /// Lists the view once, in bounded pages of [`INDEX_PAGE`] keys per request, so later
     /// frames resolve records by key instead of making SQLite scan and sort the folder again
     /// for every range, and no single request materialises the whole view (design 5.2).
-    pub(super) fn ensure_grid_index(&mut self) {
+    pub(crate) fn ensure_grid_index(&mut self, context: &egui::Context) {
         if self.grid.index_ready
             || self.grid.error.is_some()
             || self.grid_busy()
@@ -95,13 +95,19 @@ impl DesktopApp {
         {
             return;
         }
-        self.grid.index.get_or_insert_default();
+        if self.grid.index.is_none() {
+            self.grid.positions = GroupPositions::default();
+            self.grid.index = Some(Vec::new());
+        }
         let ask = GridAsk::IndexPage {
-            view: self.photo_view,
+            view: self.navigation_view(),
             after: self.grid.index_cursor.clone(),
             limit: INDEX_PAGE,
         };
         self.send_grid(GridPending::Index, ask);
+        if !self.grid.index_ready {
+            context.request_repaint_after(PAGE_POLL);
+        }
     }
 
     /// Lists records for `wanted` view indices unless they are already listed or another
@@ -200,13 +206,36 @@ impl DesktopApp {
         }
     }
 
-    fn adopt_index_page(&mut self, page: &[(PhotoRecordKey, PhotoCursor)]) {
+    fn adopt_index_page(&mut self, page: &[turbocull_core::db::GridIndexEntry]) {
         let Some(index) = self.grid.index.as_mut() else {
             return;
         };
-        index.extend(page.iter().map(|(key, _)| key.clone()));
+        let positions = &mut self.grid.positions;
+        for entry in page {
+            if self.photo_view.stacks
+                && let Some(id) = &entry.stack_id
+            {
+                if entry.visible && entry.collapsed {
+                    positions
+                        .covers
+                        .insert(entry.key.relative_path.clone(), id.clone());
+                }
+                let next = positions.groups.len() + 1;
+                let (_, size) = positions.groups.entry(id.clone()).or_insert((next, 0));
+                positions.members.insert(
+                    entry.key.relative_path.clone(),
+                    (index.len() + positions.hidden_at.len(), *size),
+                );
+                *size += 1;
+            }
+            if entry.visible {
+                index.push(entry.key.clone());
+            } else {
+                positions.hidden_at.push(index.len());
+            }
+        }
         match page.last() {
-            Some((_, cursor)) => self.grid.index_cursor = Some(cursor.clone()),
+            Some(entry) => self.grid.index_cursor = Some(entry.cursor.clone()),
             // A short page means the whole view is listed.
             None => self.grid.index_ready = true,
         }

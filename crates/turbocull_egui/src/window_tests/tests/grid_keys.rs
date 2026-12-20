@@ -70,6 +70,29 @@ fn fullscreen_filmstrip_follows_the_current_photo_across_a_wide_strip() {
     app.set_fullscreen(true, &context);
     let panel = FullscreenPanel::Filmstrip;
     app.layout.set_panel(panel, PanelMode::Pinned);
+    let remaining = app.photo_page.split_off(1);
+    app.selected_photo = Some(app.photo_page[0].clone());
+    for _ in 0..3 {
+        let mut output = context.run_ui(
+            egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(800.0, 600.0),
+                )),
+                ..Default::default()
+            },
+            |ui| {
+                app.fullscreen_ui(ui, None);
+            },
+        );
+        output.textures_delta.clear();
+    }
+    let single_width = context
+        .memory(|memory| memory.area_rect(app.layout.panel_area_id(panel)))
+        .unwrap()
+        .width();
+    assert!(single_width > 600.0);
+    app.photo_page.extend(remaining);
     for index in [60, 0, PHOTOS - 1] {
         app.selected_photo = Some(app.photo_page[index].clone());
         let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
@@ -89,6 +112,7 @@ fn fullscreen_filmstrip_follows_the_current_photo_across_a_wide_strip() {
             .memory(|memory| memory.area_rect(app.layout.panel_area_id(panel)))
             .unwrap();
         let tiles = super::paths::widgets(&context, "...");
+        assert!((strip.width() - single_width).abs() < 1.0);
         let selected = tiles[index.min(10)];
         assert!(
             strip.intersect(screen).contains_rect(selected),
@@ -100,6 +124,10 @@ fn fullscreen_filmstrip_follows_the_current_photo_across_a_wide_strip() {
 }
 
 fn grid_folder() -> (std::path::PathBuf, FolderSession) {
+    grid_folder_with_count(PHOTOS)
+}
+
+fn grid_folder_with_count(count: usize) -> (std::path::PathBuf, FolderSession) {
     let root = std::env::temp_dir().join(format!(
         "turbocull-grid-keys-{}-{}-{}",
         std::process::id(),
@@ -112,7 +140,7 @@ fn grid_folder() -> (std::path::PathBuf, FolderSession) {
     let folder = root.join("photos");
     let locks = root.join("locks");
     fs::create_dir_all(&folder).unwrap();
-    for index in 0..PHOTOS {
+    for index in 0..count {
         let time = format!("2026:09:28 12:{:02}:{:02}\0", index / 60, index % 60);
         let time: [u8; 20] = time.as_bytes().try_into().unwrap();
         fs::write(folder.join(name(index)), synthetic_arw_header_at(&time)).unwrap();
@@ -125,6 +153,44 @@ fn grid_folder() -> (std::path::PathBuf, FolderSession) {
         .discover_root_arws(&CancellationToken::default(), |_| {})
         .unwrap();
     (root, owner)
+}
+
+#[test]
+fn disclosure_keeps_the_scrolled_rows_beyond_the_first_index_page() {
+    let _preview_guard = PREVIEW_TEST_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let (root, owner) = grid_folder_with_count(610);
+    let context = eframe::egui::Context::default();
+    let mut app = DesktopApp::new(Default::default());
+    app.folder = Some(owner);
+    app.refresh_photos(&context);
+    app.apply_view(PhotoView {
+        stacks: true,
+        ..PhotoView::default()
+    });
+    for index in [560, 561] {
+        app.toggle_selection(&photo_at(&app, index));
+    }
+    app.change_groups(GroupAction::Group);
+    let id = app.selected_groups.iter().next().unwrap().clone();
+    for _ in 0..5 {
+        frame_with(&mut app, &context, Vec::new());
+    }
+    app.show_from_grid(photo_at(&app, 559));
+    frame_with(&mut app, &context, Vec::new());
+    let rows = app.grid.visible_rows();
+    assert!(rows.contains(&(560 / app.grid.columns().unwrap())));
+    for collapsed in [false, true] {
+        app.set_group_collapsed(&id, collapsed);
+        for _ in 0..5 {
+            frame_with(&mut app, &context, Vec::new());
+            assert_eq!(app.grid.visible_rows(), rows);
+        }
+        assert_eq!(app.grid.count(), Some(if collapsed { 609 } else { 610 }));
+    }
+    drop(app);
+    let _ = fs::remove_dir_all(root);
 }
 
 #[test]

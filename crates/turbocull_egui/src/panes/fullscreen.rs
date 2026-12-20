@@ -49,7 +49,25 @@ impl DesktopApp {
     }
 
     pub(crate) fn set_fullscreen(&mut self, on: bool, context: &egui::Context) {
+        let previous = self.navigation_view();
         self.layout.fullscreen = on;
+        if self.navigation_view() != previous && self.folder.is_some() {
+            self.grid.invalidate();
+            if let Some(photo) = &self.selected_photo {
+                self.grid.follow(photo);
+                if !on
+                    && let Some(id) = &photo.stack_id
+                    && self
+                        .group_summaries
+                        .get(id)
+                        .is_some_and(|group| group.collapsed)
+                {
+                    self.group_children
+                        .insert(id.clone(), crate::record_key(photo));
+                }
+            }
+            self.reload_around_displayed();
+        }
         self.layout.reveals = [Reveal::default(); 4];
         self.layout.hovered = [false; 4];
         self.layout.shown = [false; 4];
@@ -93,6 +111,8 @@ impl DesktopApp {
         let mut actions = PreviewActions::default();
         let context = ui.ctx().clone();
         let screen = ui.max_rect();
+        self.check_grid_listing(&context);
+        self.ensure_grid_index(&context);
         let delay = self.layout.hide_delay;
         let mut visible = [false; 4];
         for panel in FullscreenPanel::ALL {
@@ -158,6 +178,11 @@ impl DesktopApp {
             let response = area
                 .show(&context, |ui| {
                     frame.show(ui, |ui| {
+                        if panel == FullscreenPanel::Filmstrip {
+                            ui.set_width(
+                                (screen.width() - 32.0).clamp(1.0, 9.0 * FILMSTRIP_TILE[0]),
+                            );
+                        }
                         if panel_header(ui, panel, pinned) {
                             pin_clicked = Some(panel);
                         }
@@ -235,6 +260,7 @@ impl DesktopApp {
         let pass = ui.ctx().cumulative_pass_nr();
         egui::ScrollArea::horizontal()
             .id_salt("filmstrip")
+            .auto_shrink([false, true])
             .animated(false)
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
@@ -367,6 +393,7 @@ impl DesktopApp {
     }
 
     pub(super) fn status_strip(&self, ui: &mut egui::Ui, actions: &mut PreviewActions) {
+        use turbocull_core::settings::status_bar::{StatusElement, StatusRow, StatusSide};
         ui.horizontal_wrapped(|ui| {
             actions.previous |= ui
                 .add_enabled(self.selected_photo.is_some(), egui::Button::new("<"))
@@ -380,6 +407,19 @@ impl DesktopApp {
             let shown = self.presented_photo.as_ref().map(|shown| &shown.photo);
             if let Some(photo) = &self.selected_photo {
                 ui.strong(&photo.relative_path);
+                for element in self
+                    .settings
+                    .status_bar
+                    .shown(StatusRow::Folder, StatusSide::Left)
+                {
+                    if element == StatusElement::Position {
+                        if let Some(count) = self.grid.photo_count() {
+                            ui.weak(self.position_text(count));
+                        }
+                    } else if let Some(text) = self.group_position_text(element) {
+                        ui.weak(text);
+                    }
+                }
             }
             ui.add_enabled_ui(editable, |ui| {
                 let rating = shown.map_or(0, |photo| photo.rating);

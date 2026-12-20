@@ -54,8 +54,8 @@ pub use stacks::{GapGrouping, GroupOutcome, MAX_STACK_REQUEST, StackSummary, Ung
 pub use transfer::{DecisionTie, RenamedPhoto, RestoredPhotoVersion, TransferredPhoto};
 
 pub use review::{
-    BulkEdit, BulkEditOutcome, KEY_LOOKUP_BATCH, PageRequest, PageWindow, PhotoCursor, PhotoPage,
-    REVIEW_PAGE_LIMIT, SelectedPhotoState,
+    BulkEdit, BulkEditOutcome, GridIndexEntry, KEY_LOOKUP_BATCH, PageRequest, PageWindow,
+    PhotoCursor, PhotoPage, REVIEW_PAGE_LIMIT, SelectedPhotoState,
 };
 
 #[derive(Debug)]

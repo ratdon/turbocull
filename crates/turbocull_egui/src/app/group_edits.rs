@@ -75,7 +75,7 @@ impl DesktopApp {
         }
         let (grid::GroupDrop::Onto { dragged, .. } | grid::GroupDrop::Out(dragged)) = &drop;
         let key = record_key(dragged);
-        let members = if self.selection.contains(&key) {
+        let members = if self.has_targets() && self.tile_selected(dragged) {
             match self.action_targets() {
                 Ok(targets) => targets,
                 Err(error) => {
@@ -189,13 +189,13 @@ impl DesktopApp {
             }
         };
         // Every grouping change changes which photos the view lists.
-        self.grid.invalidate();
         if let GroupFinish::Collapse {
             id,
             collapsed,
             displayed,
         } = finish
         {
+            self.grid.invalidate_preserving_rows();
             if collapsed {
                 if let Some(child) = displayed {
                     self.group_children.insert(id, child);
@@ -210,6 +210,7 @@ impl DesktopApp {
             self.refresh_selection_summary();
             return;
         }
+        self.grid.invalidate();
         let (message, new_group) = group_message(&finish, answer);
         self.selection_status = Some(message);
         match finish {

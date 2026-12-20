@@ -330,8 +330,70 @@ fn groups_are_made_collapsed_selected_and_edited_whole_from_the_window() {
     let summary = &app.group_summaries[&burst];
     assert!(summary.automatic && summary.collapsed && summary.members.found == 3);
 
+    use turbocull_core::settings::status_bar::StatusElement;
+    let list_grid = |app: &mut DesktopApp| {
+        for _ in 0..3 {
+            let mut output = context.run_ui(Default::default(), |ui| {
+                app.photo_grid(ui);
+            });
+            output.textures_delta.clear();
+        }
+    };
+    list_grid(&mut app);
+    assert_eq!(app.grid.count(), Some(2));
+    assert_eq!(app.grid.photo_count(), Some(4));
+    assert_eq!(app.grid.photo_position("003.ARW"), Some(3));
+    assert_eq!(
+        app.group_position_text(StatusElement::MemberPosition)
+            .as_deref(),
+        Some("In group 0 of 3")
+    );
+    assert_eq!(
+        app.group_position_text(StatusElement::GroupPosition)
+            .as_deref(),
+        Some("Group 1 of 1")
+    );
+    app.set_fullscreen(true, &context);
+    assert_eq!(listed(&app), ["000.ARW", "001.ARW", "002.ARW", "003.ARW"]);
+    app.move_photo(true);
+    assert_eq!(
+        app.selected_photo.as_ref().unwrap().relative_path,
+        "001.ARW"
+    );
+    assert!(app.filmstrip_photos().len() > 1);
+    app.set_fullscreen(false, &context);
+    list_grid(&mut app);
+    assert_eq!(app.grid.count(), Some(2));
+    assert_eq!(app.position_text(4), "Photo 2 of 4");
+    assert_eq!(
+        app.group_position_text(StatusElement::MemberPosition)
+            .as_deref(),
+        Some("In group 1 of 3")
+    );
+    app.move_photo(false);
+    assert_eq!(
+        app.selected_photo.as_ref().unwrap().relative_path,
+        "000.ARW"
+    );
+
+    let cover = app.photo_page[0].clone();
+    app.select_in_grid(cover.clone(), grid::SelectMode::Only);
+    assert!(app.tile_selected(&cover));
+    assert_eq!(app.job_targets().unwrap().len(), 3);
+    app.edit_selection(BulkEdit::ToggleKeep);
+    assert_eq!(app.group_summaries[&burst].members.tagged, 3);
+    let saved = app
+        .folder
+        .as_ref()
+        .unwrap()
+        .reviewable_root_photos(None)
+        .unwrap();
+    assert!(!saved[3].tagged);
+    app.select_in_grid(saved[3].clone(), grid::SelectMode::Range);
+    assert_eq!(app.job_targets().unwrap().len(), 4);
+    app.select_in_grid(cover, grid::SelectMode::Only);
+
     // A whole-group edit reaches members the filter hides.
-    app.toggle_group(burst.clone());
     let four = PhotoView {
         filter: turbocull_core::review::PhotoFilter {
             rating: Some(RatingRange::exactly(4).unwrap()),
@@ -354,6 +416,16 @@ fn groups_are_made_collapsed_selected_and_edited_whole_from_the_window() {
     });
     app.set_group_collapsed(&burst, false);
     assert_eq!(listed(&app), ["000.ARW", "001.ARW", "002.ARW", "003.ARW"]);
+    assert_eq!(
+        app.selected_photo.as_ref().unwrap().relative_path,
+        "001.ARW"
+    );
+    app.move_photo(false);
+    list_grid(&mut app);
+    assert_eq!(
+        app.grid.group_position(&app.photo_page[2]),
+        Some((2, 3, 1, 1))
+    );
     let mut frame = eframe::Frame::_new_kittest();
     let mut output = context.run_ui(Default::default(), |ui| {
         eframe::App::ui(&mut app, ui, &mut frame);
@@ -378,6 +450,9 @@ fn groups_are_made_collapsed_selected_and_edited_whole_from_the_window() {
     assert_eq!(listed(&app), ["000.ARW", "001.ARW", "002.ARW"]);
 
     // A selected collapsed group copies every member and arrives as a group.
+    let expanded_member = app.photo_page[0].clone();
+    app.clear_selection();
+    app.select_in_grid(app.photo_page[2].clone(), grid::SelectMode::Only);
     let copies = root.join("copies");
     app.destination_path = copies.display().to_string();
     app.collision_policy = CollisionPolicy::Stop;
@@ -410,6 +485,8 @@ fn groups_are_made_collapsed_selected_and_edited_whole_from_the_window() {
     );
 
     // S turns stack presentation off without changing the stored groups.
+    app.select_in_grid(expanded_member, grid::SelectMode::Only);
+    assert_eq!(app.job_targets().unwrap().len(), 1);
     let mut output = context.run_ui(
         eframe::egui::RawInput {
             events: vec![eframe::egui::Event::Key {

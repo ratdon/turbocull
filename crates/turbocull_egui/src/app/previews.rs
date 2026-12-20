@@ -513,6 +513,13 @@ impl DesktopApp {
                         self.grid.invalidate();
                     }
                 }
+                if self
+                    .selected_photo
+                    .as_ref()
+                    .is_some_and(|photo| photo.stack_id.is_some())
+                {
+                    self.refresh_group_summaries();
+                }
                 self.folder_error = None;
                 true
             }

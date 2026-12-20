@@ -346,7 +346,7 @@ fn changed_settings_defaults_or_fields_need_a_new_version() {
     let document: Value = serde_json::from_slice(&settings.to_json().unwrap()).unwrap();
     assert_eq!(
         (VERSION, format!("{:016x}", fingerprint(&document))),
-        (24, "047ba45e2e50feff".to_owned()),
+        (25, "a4d1884d876b5a15".to_owned()),
         "settings defaults changed: raise VERSION and update this pair"
     );
 }

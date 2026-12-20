@@ -227,6 +227,46 @@ pub(crate) fn paint_corner_marks(
     }
 }
 
+pub(crate) fn paint_group_marks(
+    painter: &egui::Painter,
+    rect: egui::Rect,
+    radius: f32,
+    members: turbocull_core::review::SelectionSummary,
+) {
+    let rating = members
+        .rating_counts
+        .iter()
+        .rposition(|&count| count > 0)
+        .unwrap_or(0) as u8;
+    paint_corner_marks(painter, rect, radius, rating, members.tagged > 0);
+    let right = rect.right() - radius - 6.0;
+    let label = |x| {
+        let center = egui::pos2(x, rect.top() + 2.0 * radius + 12.0);
+        painter.rect_filled(
+            egui::Rect::from_center_size(center, egui::vec2(20.0, 13.0)),
+            2.0,
+            egui::Color32::BLACK,
+        );
+        painter.text(
+            center,
+            egui::Align2::CENTER_CENTER,
+            "All",
+            egui::FontId::proportional(11.0),
+            egui::Color32::WHITE,
+        );
+    };
+    if rating > 0 && members.rating_counts[0] == 0 {
+        label(right);
+    }
+    if members.tagged > 0 && members.tagged == members.found {
+        label(if rating > 0 {
+            right - 2.0 * radius - 6.0
+        } else {
+            right
+        });
+    }
+}
+
 /// A warning label in the bottom-left corner of `rect` (design 5.7: HDR HEIF badge).
 pub(crate) fn paint_warning(painter: &egui::Painter, rect: egui::Rect, text: &str) {
     let galley = painter.layout(
@@ -269,6 +309,42 @@ pub(crate) fn swatch(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn collapsed_badges_include_later_members_and_mark_each_all_state() {
+        let context = egui::Context::default();
+        for (first, expected) in [
+            ((0, false), vec!["5"]),
+            ((0, true), vec!["5", "All"]),
+            ((3, false), vec!["5", "All"]),
+            ((3, true), vec!["5", "All", "All"]),
+        ] {
+            let mut members = turbocull_core::review::SelectionSummary::default();
+            members.add(first.0, first.1);
+            members.add(5, true);
+            let mut output = context.run_ui(Default::default(), |ui| {
+                paint_group_marks(
+                    ui.painter(),
+                    egui::Rect::from_min_size(egui::Pos2::ZERO, egui::Vec2::splat(120.0)),
+                    10.0,
+                    members,
+                );
+            });
+            output.textures_delta.clear();
+            assert!(output.shapes.iter().any(
+                |item| matches!(&item.shape, egui::Shape::Path(path) if path.fill == KEEP_GREEN)
+            ));
+            let labels: Vec<_> = output
+                .shapes
+                .iter()
+                .filter_map(|item| match &item.shape {
+                    egui::Shape::Text(text) => Some(text.galley.text()),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(labels, expected);
+        }
+    }
 
     #[test]
     fn touch_rows_sit_below_the_corner_with_keep_under_the_five_star() {

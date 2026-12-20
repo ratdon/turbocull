@@ -124,6 +124,16 @@ pub struct SelectedPhotoState {
     pub updated_at: i64,
 }
 
+/// A grid index entry, including matching children hidden by a collapsed stack.
+#[derive(Debug)]
+pub struct GridIndexEntry {
+    pub key: PhotoRecordKey,
+    pub cursor: PhotoCursor,
+    pub stack_id: Option<String>,
+    pub visible: bool,
+    pub collapsed: bool,
+}
+
 /// A stacked photo is listed unless stack presentation is on, its group is collapsed and an
 /// earlier member (by `stack_order`, then locator) is also reviewable and matches the filter.
 fn stack_presentation_sql() -> String {

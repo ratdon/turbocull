@@ -1,5 +1,5 @@
 //! Status bar rows (owner decision 2026-10-19 (c), item 11): errors, then messages (each only
-//! while it has text), then the folder and selection row, then the displayed photo.
+//! while it has text), then positions, scan and selection, then the displayed photo.
 
 use super::paths::{debug_context, frame_with, scratch, stop_app, widgets};
 use super::*;
@@ -130,6 +130,13 @@ fn status_rows_stack_errors_messages_folder_and_photo_and_show_only_with_text() 
     app.lock_directory = Some(locks);
     app.folder = Some(owner);
     app.refresh_photos(&context);
+    app.scan_progress = Some(DiscoveryProgress {
+        existing: 4267,
+        unchanged: 4267,
+        skipped: 3,
+        complete: true,
+        ..Default::default()
+    });
     settle(&mut app, &context);
     let message = one(&context, MESSAGE);
     let folder_row = one(&context, "Clear selection");
@@ -140,12 +147,15 @@ fn status_rows_stack_errors_messages_folder_and_photo_and_show_only_with_text() 
         message.bottom() <= folder_row.top(),
         "{message:?} {folder_row:?}"
     );
-    assert!((photos.center().y - folder_row.center().y).abs() < 2.0);
+    let scan = one(&context, "Scan: 0 new, 4267 existing, 3 other (complete)");
+    assert!(message.bottom() <= photos.top());
+    assert!(photos.bottom() <= scan.top());
+    assert!((scan.center().y - folder_row.center().y).abs() < 2.0);
     assert!((name.center().y - photos.center().y).abs() < 2.0);
     assert!(name.right() < photos.left(), "{name:?} {photos:?}");
     assert!(
-        photos.right() < folder_row.left(),
-        "count left, selection right"
+        scan.right() < one(&context, "No photos selected").left(),
+        "scan left, selection right"
     );
     assert!(
         folder_row.bottom() <= target.top(),
@@ -230,6 +240,25 @@ fn the_folder_row_shows_the_photo_position_or_the_selected_count_and_long_messag
     let row = context.global_style().text_styles[&eframe::egui::TextStyle::Body].size;
     assert!(wrapped.height() > 1.5 * row, "{wrapped:?}");
     assert!(wrapped.height() < 4.0 * row, "{wrapped:?}");
+
+    app.group_gap = "2000".into();
+    app.change_groups(GroupAction::Bursts);
+    app.select_in_grid(app.photo_page[0].clone(), crate::grid::SelectMode::Only);
+    app.clear_selection();
+    app.scan_progress = Some(DiscoveryProgress {
+        existing: 3,
+        unchanged: 3,
+        complete: true,
+        ..Default::default()
+    });
+    settle(&mut app, &context);
+    let position = one(&context, &app.position_text(3));
+    let group = one(&context, "Group 1 of 1");
+    let scan = one(&context, "Scan: 0 new, 3 existing (complete)");
+    let selection = one(&context, "No photos selected");
+    assert!(position.right() < group.left());
+    assert!((position.center().y - group.center().y).abs() < 2.0);
+    assert!(group.bottom() <= selection.top().min(scan.top()));
 
     stop_app(app);
     fs::remove_dir_all(&root).unwrap();
@@ -359,6 +388,18 @@ fn status_rows_grow_with_the_text_size_and_do_not_overlap() {
     app.job_error = Some(ERROR.into());
     app.job_message = Some(MESSAGE.into());
 
+    app.scan_progress = Some(DiscoveryProgress {
+        existing: 4267,
+        unchanged: 4200,
+        conflicts: 12,
+        unknown: 3,
+        name_keyed: 4,
+        invalid: 2,
+        skipped: 3,
+        missing: 5,
+        complete: true,
+        ..Default::default()
+    });
     let mut rows = Vec::new();
     for percent in [100, 200] {
         app.settings.appearance.text_size_percent = percent;
@@ -367,7 +408,17 @@ fn status_rows_grow_with_the_text_size_and_do_not_overlap() {
         let error = one(&context, ERROR);
         let message = one(&context, MESSAGE);
         let selection = one(&context, "Clear selection");
+        let summary = one(&context, "No photos selected");
+        let scan = one(
+            &context,
+            "Scan: 0 new, 4267 existing (4200 not re-read), 12 conflicts, 3 unknown, 4 by name, 2 unreadable, 3 other, 5 missing (complete)",
+        );
         let target = one(&context, &app.edit_target_text());
+        assert!(
+            !scan.intersects(summary),
+            "{percent} %: {scan:?} {summary:?}"
+        );
+        assert!(scan.bottom() <= target.top(), "{percent} %");
         assert!(error.bottom() <= message.top(), "{percent} %");
         assert!(message.bottom() <= selection.top(), "{percent} %");
         assert!(selection.bottom() <= target.top(), "{percent} %");

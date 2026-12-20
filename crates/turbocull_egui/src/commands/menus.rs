@@ -440,12 +440,14 @@ impl DesktopApp {
         let mut picked = None;
         ui.weak(&photo.relative_path);
         *show |= ui.button("Show This Photo").clicked();
-        let chosen = self.selection.contains(&crate::record_key(photo));
+        let chosen = self.has_targets() && self.tile_selected(photo);
         *toggle_select |= ui
             .button(if chosen { "Deselect" } else { "Select" })
             .clicked();
         ui.separator();
-        ui.weak(if self.has_targets() {
+        ui.weak(if !self.selected_groups.is_empty() {
+            self.edit_target_text()
+        } else if self.has_targets() {
             if chosen {
                 format!(
                     "Selected photos ({}), including this one",

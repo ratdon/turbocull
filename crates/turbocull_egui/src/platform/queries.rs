@@ -114,6 +114,19 @@ impl FolderSession {
             .map_err(FolderSessionError::Database)
     }
 
+    /// Include hidden members for position counters without changing navigation keys.
+    pub fn grid_index_page(
+        &self,
+        view: &PhotoView,
+        cursor: Option<&PhotoCursor>,
+        limit: usize,
+    ) -> Result<Vec<turbocull_core::db::GridIndexEntry>, FolderSessionError> {
+        self.verify_identity()?;
+        self.db()?
+            .grid_index_page(view, cursor, limit)
+            .map_err(FolderSessionError::Database)
+    }
+
     /// The whole view's ordered record keys, listed once for the virtualized grid.
     pub fn reviewable_root_photo_index(
         &self,

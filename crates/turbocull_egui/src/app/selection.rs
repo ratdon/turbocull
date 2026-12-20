@@ -25,17 +25,23 @@ impl DesktopApp {
     }
 
     pub(crate) fn toggle_group(&mut self, id: String) {
+        self.toggle_group_selection(id);
+        self.selection_status = None;
+        self.refresh_selection_summary();
+    }
+
+    fn toggle_group_selection(&mut self, id: String) -> bool {
         if !self.selected_groups.remove(&id) {
             if self.selected_groups.len() >= MAX_STACK_REQUEST {
                 self.selection_error = Some(format!(
                     "At most {MAX_STACK_REQUEST} groups can be selected at once."
                 ));
-                return;
+                return false;
             }
             self.selected_groups.insert(id);
+            return true;
         }
-        self.selection_status = None;
-        self.refresh_selection_summary();
+        false
     }
 
     /// Shows the member that was displayed when its group was collapsed (design Section
@@ -101,11 +107,25 @@ impl DesktopApp {
         Ok(self.selected_photo.iter().map(record_key).collect())
     }
 
+    fn collapsed_cover(&self, photo: &ReviewablePhoto) -> Option<&String> {
+        let id = photo.stack_id.as_ref()?;
+        if !self.navigation_view().stacks {
+            return None;
+        }
+        self.group_summaries.get(id).map_or_else(
+            || self.grid.cover_group(&record_key(photo)),
+            |group| group.collapsed.then_some(&group.id),
+        )
+    }
+
     /// The selection is shown as tile highlights: the explicit set, or the displayed photo
     /// when the set is empty.
     pub(crate) fn tile_selected(&self, photo: &ReviewablePhoto) -> bool {
         if self.has_targets() {
             self.selection.contains(&record_key(photo))
+                || self
+                    .collapsed_cover(photo)
+                    .is_some_and(|id| self.selected_groups.contains(id))
         } else {
             self.selected_photo
                 .as_ref()
@@ -119,20 +139,25 @@ impl DesktopApp {
     pub(crate) fn select_in_grid(&mut self, photo: ReviewablePhoto, mode: grid::SelectMode) {
         let key = record_key(&photo);
         let displayed = self.selected_photo.as_ref().map(record_key);
+        let cover = self.collapsed_cover(&photo).cloned();
         let show = match mode {
             grid::SelectMode::Only => {
                 self.selection.clear();
                 self.selected_groups.clear();
+                self.selected_groups.extend(cover);
                 self.selection_anchor = Some(key);
                 true
             }
             grid::SelectMode::Toggle => {
-                if self.selection.is_empty()
+                if !self.has_targets()
                     && let Some(displayed) = displayed.filter(|shown| *shown != key)
                 {
                     self.selection.insert(displayed);
                 }
-                let added = self.selection.toggle(key.clone());
+                let added = match cover {
+                    Some(id) => self.toggle_group_selection(id),
+                    None => self.selection.toggle(key.clone()),
+                };
                 if added {
                     self.selection_anchor = Some(key);
                 }
@@ -190,21 +215,37 @@ impl DesktopApp {
             let to = index.iter().position(|listed| *listed == key)?;
             Some(index[from.min(to)..=from.max(to)].to_vec())
         });
-        match range {
-            Some(keys) => {
-                self.selection.clear();
-                self.selected_groups.clear();
-                for listed in keys {
-                    self.selection.insert(listed);
+        let replace = range.is_some();
+        let keys = range.unwrap_or_else(|| {
+            let mut keys = vec![key];
+            if !self.has_targets() {
+                keys.extend(displayed);
+            }
+            keys
+        });
+        let mut groups = if replace {
+            BTreeSet::new()
+        } else {
+            self.selected_groups.clone()
+        };
+        for listed in &keys {
+            if let Some(id) = self.grid.cover_group(listed) {
+                groups.insert(id.clone());
+                if groups.len() > MAX_STACK_REQUEST {
+                    self.selection_error = Some(format!(
+                        "At most {MAX_STACK_REQUEST} groups can be selected at once."
+                    ));
+                    return;
                 }
             }
-            None => {
-                if self.selection.is_empty()
-                    && let Some(displayed) = displayed
-                {
-                    self.selection.insert(displayed);
-                }
-                self.selection.insert(key);
+        }
+        if replace {
+            self.selection.clear();
+        }
+        self.selected_groups = groups;
+        for listed in keys {
+            if self.grid.cover_group(&listed).is_none() {
+                self.selection.insert(listed);
             }
         }
     }
