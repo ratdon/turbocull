@@ -28,6 +28,7 @@ impl FolderSession {
         let total = scope.photos.len();
         let mut done = 0;
         for (index, (key, _)) in scope.photos.iter().enumerate() {
+            cancellation.wait_while_paused();
             if cancellation.is_cancelled() {
                 report.cancelled = true;
                 break;
@@ -157,6 +158,7 @@ impl FolderSession {
         let mut candidates = Vec::new();
         let total = scope.photos.len();
         for (index, (key, current)) in scope.photos.iter().enumerate() {
+            cancellation.wait_while_paused();
             if cancellation.is_cancelled() {
                 report.cancelled = true;
                 return Ok(report);
@@ -290,6 +292,7 @@ impl FolderSession {
 
         let mut candidates = Vec::new();
         for (index, (key, current)) in scope.photos.iter().enumerate() {
+            cancellation.wait_while_paused();
             if cancellation.is_cancelled() {
                 report.cancelled = true;
                 return Ok(report);

@@ -437,6 +437,8 @@ impl DesktopApp {
             let Some(job) = self.conversions.iter_mut().find(|job| job.id == id) else {
                 return;
             };
+            job.clock
+                .observe(job.cancellation.is_paused(), Instant::now());
             match job.receiver.try_recv() {
                 Ok(ConvertEvent::Progress(progress)) => job.progress = progress,
                 Ok(ConvertEvent::Finished(result)) => {

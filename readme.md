@@ -4,6 +4,7 @@
 <details>
 <summary>Table of Contents</summary>
 
+- [Screenshots](#screenshots)
 - [Highlights](#highlights)
 - [Supported photos](#supported-photos)
 - [Downloads](#downloads)
@@ -38,7 +39,7 @@
 [![Made with Rust](https://img.shields.io/badge/made%20with-Rust-b7410e?logo=rust&logoColor=white)](https://www.rust-lang.org/)
 ![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-6c757d)
 
-[Download](https://github.com/ratdon/turbocull/releases/latest) · [Getting started](#getting-started) · [Supported photos](#supported-photos) · [FAQ](#faq) · [Documentation](#documentation)
+[Download](https://github.com/ratdon/turbocull/releases/latest) · [Screenshots](#screenshots) · [Getting started](#getting-started) · [Supported photos](#supported-photos) · [FAQ](#faq) · [Documentation](#documentation)
 
 </div>
 
@@ -51,6 +52,16 @@ TurboCull helps you sort RAW, JPEG and HEIF photos on Windows, macOS and Linux. 
 For fast RAW browsing, TurboCull shows the JPEG previews your camera embedded in each file instead of developing the sensor data. It saves star ratings and **Keep** flags locally before reporting success. You can also export those decisions to XMP sidecars.
 
 TurboCull is written in Rust with an [egui](https://github.com/emilk/egui) desktop interface and a headless core. Mobile apps are not part of desktop v1.
+
+## Screenshots
+
+[![TurboCull showing bursts grouped into sets of five beside a woodpecker preview](website/images/burst-grid.jpg)](website/images/full/burst-grid.jpg)
+
+These screenshots show embedded RAW previews. Select an image to see it at full resolution.
+
+| Individual shots with ratings and Keep flags | Fullscreen detail | Focus peaking and luma histogram |
+| --- | --- | --- |
+| [![Ungrouped thumbnail grid](website/images/non-burst-grid.jpg)](website/images/full/non-burst-grid.jpg) | [![Close-up of the woodpecker's feathers](website/images/sharpness-normal.jpg)](website/images/full/sharpness-normal.jpg) | [![Red highlights on the same bird's feathers](website/images/sharpness-focus-peak.jpg)](website/images/full/sharpness-focus-peak.jpg) |
 
 ## Highlights
 
@@ -97,13 +108,24 @@ Two things apply to every download:
 
 ### Windows x64
 
-- **Installer:** Run `turbocull-windows-x64-setup.exe` to install for the current user.
+- **Installer:** Run `turbocull-windows-x64-setup.exe` as an administrator to install for all users. Setup defaults to `Program Files\TurboCull` and offers an optional desktop shortcut.
 - **Portable ZIP:** Extract all files from `turbocull-windows-x64.zip` and launch `TurboCull.exe`.
 
 If TurboCull fails to start, install the [Microsoft Visual C++ Redistributable (x64)](https://aka.ms/vs/17/release/vc_redist.x64.exe) — the native DLLs can require it.
 
 > [!NOTE]
-> Because the builds are unsigned, SmartScreen may warn or block installation. Confirm the download came from this project's release page, and follow your organization's security policy. Screenshots will be added after a clean-machine test.
+> Because the builds are unsigned, SmartScreen may warn or block installation. Choose **Don't run** if you can't verify the official release and checksum or if your organization's policy blocks installation.
+
+<details>
+<summary>Windows SmartScreen: "Windows protected your PC"</summary>
+
+Select **More info** to check the installer name. Windows lists the unsigned installer as **Unknown publisher**.
+
+| Initial warning | Installer details |
+| --- | --- |
+| ![SmartScreen highlighting More info](website/images/windows-unsigned-warning/1.jpg) | ![SmartScreen showing the TurboCull installer, Unknown publisher, Run anyway and Don't run](website/images/windows-unsigned-warning/2.jpg) |
+
+</details>
 
 ### macOS Apple Silicon
 

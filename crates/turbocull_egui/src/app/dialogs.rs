@@ -25,13 +25,51 @@ const FIELD: (f32, f32) = (11.0, 24.5);
 /// Room taken by the splitter and the help pane's frame.
 const SPLIT_GAP: f32 = 24.0;
 const SPLITTER_WIDTH: f32 = 8.0;
-/// Room beside a job progress bar for its buttons (Pause and Cancel; Cancel only), and the
-/// narrowest bar, in text units.
-const FILE_JOB_BUTTONS: f32 = 12.5;
-pub(super) const CONVERT_BUTTONS: f32 = 6.0;
+/// Room beside a job progress bar for pause and cancel, in text units.
+pub(super) const JOB_BUTTONS: f32 = 9.0;
 /// Extra room for **Show** beside a conversion whose status window is closed.
 pub(super) const SHOW_BUTTON: f32 = 5.0;
 pub(super) const PROGRESS_MIN: f32 = 6.0;
+
+pub(super) fn pause_button(ui: &mut eframe::egui::Ui, token: &CancellationToken) -> bool {
+    use eframe::egui::{Button, Shape, Stroke, WidgetInfo, WidgetType, vec2};
+    let paused = token.is_paused();
+    let label = if paused { "Resume" } else { "Pause" };
+    let size = ui.spacing().interact_size.y;
+    let button = ui.add_enabled(
+        !token.is_cancelled(),
+        Button::new("").min_size(vec2(size, size)),
+    );
+    button.widget_info(|| WidgetInfo::labeled(WidgetType::Button, button.enabled(), label));
+    let color = ui.style().interact(&button).fg_stroke.color;
+    let center = button.rect.center();
+    let r = size * 0.28;
+    if paused {
+        ui.painter().add(Shape::convex_polygon(
+            vec![
+                center + vec2(-r * 0.7, -r),
+                center + vec2(r, 0.0),
+                center + vec2(-r * 0.7, r),
+            ],
+            color,
+            Stroke::NONE,
+        ));
+    } else {
+        for x in [-0.45, 0.45] {
+            ui.painter().line_segment(
+                [center + vec2(x * r, -r), center + vec2(x * r, r)],
+                Stroke::new(r * 0.55, color),
+            );
+        }
+    }
+    button
+        .on_hover_text(if paused {
+            "Resume job"
+        } else {
+            "Pause at the next safe point; folders stay locked"
+        })
+        .clicked()
+}
 
 /// Sizes of the conversion and Tools windows' two scrolling panes, in points.
 pub(super) struct PaneLayout {
@@ -402,15 +440,16 @@ impl DesktopApp {
         &mut self,
         ui: &mut eframe::egui::Ui,
         act: &mut FrameActions,
-    ) {
-        if self.converting()
+    ) -> Option<eframe::egui::Rect> {
+        let running = self.converting()
             || self.plain_running()
             || self.plain_queued()
-            || self.plain.message.is_some()
-            || self.plain.failure.is_some()
             || self.convert_queued.is_some()
             || self.job_queued.is_some()
-            || self.pending_job.is_some()
+            || self.pending_job.is_some();
+        if running
+            || self.plain.message.is_some()
+            || self.plain.failure.is_some()
             || self.detached_job.is_some()
             || self.switch.after_job.is_some()
             || self.convert_message.is_some()
@@ -419,7 +458,7 @@ impl DesktopApp {
             // A conversion that outlived a folder switch, or reads another source folder,
             // names its folder.
             let open = self.folder.as_ref().map(|folder| folder.folder());
-            let conversions: Vec<(u64, ExportProgress, Option<String>, Duration, bool)> = self
+            let conversions: Vec<_> = self
                 .conversions
                 .iter()
                 .map(|job| {
@@ -434,6 +473,7 @@ impl DesktopApp {
                         }),
                         job.clock.active(Instant::now()),
                         job.window == crate::app::conversion_window::StatusWindow::Hidden,
+                        &job.cancellation,
                     )
                 })
                 .collect();
@@ -510,16 +550,14 @@ impl DesktopApp {
                             eframe::egui::ProgressBar::new(fraction)
                                 .desired_width(
                                     (ui.available_width()
-                                        - crate::appearance::text_units(ui.ctx(), FILE_JOB_BUTTONS))
+                                        - crate::appearance::text_units(ui.ctx(), JOB_BUTTONS))
                                     .max(crate::appearance::text_units(ui.ctx(), PROGRESS_MIN)),
                                 )
                                 .text(if paused { format!("{text} (paused)") } else { text }),
                         );
-                        if self.job_pausable {
-                            act.toggle_pause = ui
-                                .button(if paused { "Resume" } else { "Pause" })
-                                .on_hover_text("Pauses after the current read; the destination folders stay locked and nothing is left half-published")
-                                .clicked();
+                        if self.job_pausable && self.destination_unavailable_path.is_none()
+                            && let Some(token) = &self.job_cancellation {
+                            act.toggle_pause = pause_button(ui, token);
                         }
                         act.cancel_file_job = ui
                             .button("Cancel")
@@ -556,7 +594,7 @@ impl DesktopApp {
                             .clicked();
                     });
                 }
-                for (id, progress, folder_name, active, hidden) in &conversions {
+                for (id, progress, folder_name, active, hidden, token) in &conversions {
                     let (fraction, text) = crate::app::conversion_window::conversion_line(
                         *progress,
                         folder_name.as_deref(),
@@ -564,9 +602,9 @@ impl DesktopApp {
                     );
                     ui.horizontal(|ui| {
                         let buttons = if *hidden {
-                            CONVERT_BUTTONS + SHOW_BUTTON
+                            JOB_BUTTONS + SHOW_BUTTON
                         } else {
-                            CONVERT_BUTTONS
+                            JOB_BUTTONS
                         };
                         ui.add(
                             eframe::egui::ProgressBar::new(fraction)
@@ -575,7 +613,11 @@ impl DesktopApp {
                                         - crate::appearance::text_units(ui.ctx(), buttons))
                                     .max(crate::appearance::text_units(ui.ctx(), PROGRESS_MIN)),
                                 )
-                                .text(text),
+                                .text(if token.is_paused() {
+                                    format!("{text} (paused)")
+                                } else {
+                                    text
+                                }),
                         );
                         if *hidden
                             && ui
@@ -584,6 +626,9 @@ impl DesktopApp {
                                 .clicked()
                         {
                             act.show_conversion = Some(*id);
+                        }
+                        if pause_button(ui, token) {
+                            act.pause_conversion = Some(*id);
                         }
                         if ui
                             .button("Cancel")
@@ -594,32 +639,24 @@ impl DesktopApp {
                         }
                     });
                 }
-                if let Some(error) = &self.convert_error {
-                    ui.colored_label(ui.visuals().error_fg_color, error);
-                }
-                if let Some(message) = &self.convert_message {
-                    ui.label(message);
-                }
+                super::status_bar::message_row(ui, &mut self.convert_error, true);
+                super::status_bar::message_row(ui, &mut self.convert_message, false);
                 crate::app::plain_windows::job_rows(
                     ui,
                     (&plain_rows, &queued_plain),
-                    (self.plain.message.as_deref(), self.plain.failure.as_deref()),
                     &mut act.plain,
                 );
+                super::status_bar::message_row(ui, &mut self.plain.failure, true);
+                super::status_bar::message_row(ui, &mut self.plain.message, false);
             };
             if self.layout.fullscreen {
-                let running = self.pending_job.is_some()
-                    || self.converting()
-                    || self.plain_running()
-                    || self.plain_queued()
-                    || self.convert_queued.is_some()
-                    || self.job_queued.is_some();
                 let touch_running = self.settings.touch.enabled.then_some(running);
-                self.layout.fullscreen_jobs(ui, touch_running, body);
+                return self.layout.fullscreen_jobs(ui, touch_running, body);
             } else {
                 eframe::egui::Panel::bottom("background-jobs").show(ui, body);
             }
         }
+        None
     }
 }
 

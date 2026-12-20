@@ -5,6 +5,14 @@ use crate::commands::{Command, Tool};
 use crate::*;
 use turbocull_egui::scan_grid_trace::TraceTimer;
 
+pub(super) fn toggle_pause(token: &CancellationToken) {
+    if token.is_paused() {
+        token.resume();
+    } else {
+        token.pause();
+    }
+}
+
 /// What the user asked for while this frame was drawn, applied after drawing.
 #[derive(Default)]
 pub(crate) struct FrameActions {
@@ -15,6 +23,7 @@ pub(crate) struct FrameActions {
     pub(crate) cancel_convert: bool,
     /// The running conversion whose **Cancel** was pressed.
     pub(crate) cancel_conversion: Option<u64>,
+    pub(crate) pause_conversion: Option<u64>,
     /// **Show** in the job strip for a conversion's status window.
     pub(crate) show_conversion: Option<u64>,
     /// A conversion's status window was closed; the job keeps running.
@@ -129,11 +138,11 @@ impl eframe::App for DesktopApp {
         self.tool_dialog_window(ui, &mut act);
         self.conversion_status_windows(ui.ctx(), &mut act);
         self.plain_windows(ui.ctx(), &mut act.plain);
-        self.background_jobs_panel(ui, &mut act);
+        let jobs_rect = self.background_jobs_panel(ui, &mut act);
         self.apply_job_controls(&act, ui.ctx());
         let shortcuts_on = !ui.ctx().text_edit_focused() && self.settings_dialog.is_none();
         if self.layout.fullscreen {
-            act.preview = self.fullscreen_ui(ui);
+            act.preview = self.fullscreen_ui(ui, jobs_rect);
         } else {
             self.main_layout(ui, &mut act);
         }
@@ -321,6 +330,11 @@ impl DesktopApp {
         }
         if let Some(id) = act.cancel_conversion {
             self.cancel_conversion(id);
+        } else if let Some(id) = act.pause_conversion
+            && self.close_after_jobs.is_none()
+            && let Some(job) = self.conversions.iter().find(|job| job.id == id)
+        {
+            toggle_pause(&job.cancellation);
         }
         if let Some(id) = act.show_conversion {
             self.show_conversion(id);
@@ -340,13 +354,11 @@ impl DesktopApp {
         {
             token.cancel();
         } else if act.toggle_pause
+            && self.close_after_jobs.is_none()
+            && self.destination_unavailable_path.is_none()
             && let Some(token) = &self.job_cancellation
         {
-            if token.is_paused() {
-                token.resume();
-            } else {
-                token.pause();
-            }
+            toggle_pause(token);
         }
         if act.start_convert {
             self.begin_conversion();

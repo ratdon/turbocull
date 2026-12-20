@@ -160,6 +160,7 @@ pub(crate) struct PlainActions {
     pub(super) start: bool,
     pub(super) close_dialog: bool,
     pub(super) cancel: Option<u64>,
+    pub(super) pause: Option<u64>,
     /// **Cancel** of a waiting job.
     pub(super) cancel_queued: Option<u64>,
     pub(super) show: Option<u64>,
@@ -179,6 +180,7 @@ pub(crate) struct PlainActions {
 
 /// One job strip row.
 pub(crate) struct PlainRow {
+    pub(super) cancellation: CancellationToken,
     pub(super) id: u64,
     pub(super) fraction: f32,
     pub(super) text: String,
@@ -510,6 +512,8 @@ impl DesktopApp {
     pub(crate) fn check_plain_jobs(&mut self, context: &eframe::egui::Context) {
         let mut ended = Vec::new();
         for job in &mut self.plain.jobs {
+            job.clock
+                .observe(job.cancellation.is_paused(), Instant::now());
             loop {
                 match job.receiver.try_recv() {
                     Ok(PlainEvent::Progress(progress)) => job.progress = progress,
@@ -642,9 +646,12 @@ impl DesktopApp {
         if let Some(id) = act.cancel_queued {
             self.cancel_queued_plain(id);
         }
+        let closing = self.close_after_jobs.is_some();
         for job in &mut self.plain.jobs {
             if act.cancel == Some(job.id) {
                 job.cancellation.cancel();
+            } else if act.pause == Some(job.id) && !closing {
+                super::frame::toggle_pause(&job.cancellation);
             }
             if act.show == Some(job.id) {
                 job.window = StatusWindow::Shown;
@@ -670,9 +677,14 @@ impl DesktopApp {
                 let (fraction, text) =
                     progress_line(&job.title, job.progress, job.clock.active(now));
                 PlainRow {
+                    cancellation: job.cancellation.clone(),
                     id: job.id,
                     fraction,
-                    text,
+                    text: if job.cancellation.is_paused() {
+                        format!("{text} (paused)")
+                    } else {
+                        text
+                    },
                     hidden: job.window == StatusWindow::Hidden,
                 }
             })

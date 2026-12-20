@@ -153,6 +153,9 @@ impl DesktopApp {
                     ui.label(format!("Target: {}", job.destination.display()));
                     ui.add(eframe::egui::ProgressBar::new(fraction).text(text));
                     ui.horizontal(|ui| {
+                        if super::dialogs::pause_button(ui, &job.cancellation) {
+                            act.pause_conversion = Some(job.id);
+                        }
                         if ui
                             .add_enabled(!cancelling, eframe::egui::Button::new("Cancel"))
                             .on_hover_text("Stops after the current photo; finished JPEGs are kept")

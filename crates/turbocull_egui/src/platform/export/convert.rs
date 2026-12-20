@@ -396,7 +396,11 @@ pub fn convert_to_jpeg(
             scope.spawn(move || {
                 priority::lower_current_thread();
                 let mut codecs = JpegCodecs::default();
-                while !cancellation.is_cancelled() {
+                while next.load(Ordering::Relaxed) < plan.items.len() {
+                    cancellation.wait_while_paused();
+                    if cancellation.is_cancelled() {
+                        break;
+                    }
                     cancellation.yield_to_navigation();
                     // One shared slot per photo, so the decode gate counts only the workers
                     // that can decode now, across all jobs.
@@ -404,6 +408,10 @@ pub fn convert_to_jpeg(
                     else {
                         break;
                     };
+                    // A pause during admission must not tie up another conversion's slot.
+                    if cancellation.is_paused() {
+                        continue;
+                    }
                     let _slot = crate::decode_memory::register_worker();
                     let position = next.fetch_add(1, Ordering::Relaxed);
                     let Some(item) = plan.items.get(position) else {

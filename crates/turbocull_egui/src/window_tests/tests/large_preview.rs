@@ -954,7 +954,7 @@ fn pinned_preview_uses_full_pixels_even_above_the_display_limit() {
     let label = "Full preview: 3200 x 1600 px";
     render(&mut app, &context);
     let mut output = context.run_ui(Default::default(), |ui| {
-        app.fullscreen_ui(ui);
+        app.fullscreen_ui(ui, None);
     });
     let found = output.shapes.iter().any(|shape| {
         matches!(

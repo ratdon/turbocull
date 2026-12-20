@@ -202,10 +202,10 @@ fn leave_old_names(
             if recorded.contains(&member) {
                 continue;
             }
+            cancellation.wait_while_paused();
             if cancellation.is_cancelled() {
                 return Err(FolderSessionError::Provider(ProviderError::Cancelled));
             }
-            cancellation.wait_while_paused();
             let target = if file.direct {
                 &file.destination_name
             } else {

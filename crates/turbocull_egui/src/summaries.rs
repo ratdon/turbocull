@@ -329,6 +329,27 @@ pub fn decision_question_text(count: usize) -> String {
     )
 }
 
+#[cfg(all(test, windows))]
+mod tests {
+    use super::conversion_summary;
+    use crate::platform::export::ExportReport;
+    use std::path::PathBuf;
+
+    #[test]
+    fn conversion_summary_shows_drive_paths_without_the_verbatim_prefix() {
+        let report = ExportReport {
+            written: vec!["jpeg/photo.jpg".into()],
+            folders: vec![PathBuf::from(r"\\?\D:\photos\jpeg")],
+            ..ExportReport::default()
+        };
+        let (summary, _) = conversion_summary(report);
+        assert_eq!(
+            summary,
+            r"Converted 1 photo(s) to JPEG in D:\photos\jpeg. Originals were not changed."
+        );
+    }
+}
+
 /// Conversion summary.
 pub fn conversion_summary(
     report: crate::platform::export::ExportReport,
@@ -336,7 +357,20 @@ pub fn conversion_summary(
     let folders: Vec<String> = report
         .folders
         .iter()
-        .map(|folder| folder.display().to_string())
+        .map(|folder| {
+            use std::path::{Component, Prefix};
+
+            match folder.components().next() {
+                Some(Component::Prefix(prefix))
+                    if matches!(prefix.kind(), Prefix::VerbatimDisk(_)) =>
+                {
+                    crate::platform::locations::plain_path(folder)
+                        .display()
+                        .to_string()
+                }
+                _ => folder.display().to_string(),
+            }
+        })
         .collect();
     let mut message = format!("Converted {} photo(s) to JPEG", report.written.len());
     if !folders.is_empty() {

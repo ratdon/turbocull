@@ -4,7 +4,7 @@
 
 use super::conversion_window::StatusWindow;
 use super::decision_prompt::{DecisionAnswer, decision_answer, decision_text};
-use super::dialogs::{CONVERT_BUTTONS, PROGRESS_MIN, SHOW_BUTTON, template_help};
+use super::dialogs::{JOB_BUTTONS, PROGRESS_MIN, SHOW_BUTTON, pause_button, template_help};
 use super::file_jobs::{CollisionChoice, collision_choice};
 use super::plain_jobs::{
     COLLISIONS_TITLE, DIALOG_TITLE, EDITS_TITLE, INTERRUPTED_TITLE, PlainActions, PlainChoice,
@@ -218,6 +218,9 @@ impl DesktopApp {
                     ui.label(format!("Target: {}", location(&job.destination)));
                     ui.add(eframe::egui::ProgressBar::new(fraction).text(text));
                     ui.horizontal(|ui| {
+                        if pause_button(ui, &job.cancellation) {
+                            act.pause = Some(job.id);
+                        }
                         if ui
                             .add_enabled(!cancelling, eframe::egui::Button::new("Cancel"))
                             .on_hover_text("Stops after the current file; finished files are kept")
@@ -382,12 +385,11 @@ impl DesktopApp {
 pub(crate) fn job_rows(
     ui: &mut eframe::egui::Ui,
     (rows, queued): (&[PlainRow], &[(u64, String)]),
-    ended: (Option<&str>, Option<&str>),
     act: &mut PlainActions,
 ) {
     for row in rows {
         ui.horizontal(|ui| {
-            let buttons = CONVERT_BUTTONS + if row.hidden { SHOW_BUTTON } else { 0.0 };
+            let buttons = JOB_BUTTONS + if row.hidden { SHOW_BUTTON } else { 0.0 };
             ui.add(
                 eframe::egui::ProgressBar::new(row.fraction)
                     .desired_width(
@@ -403,6 +405,9 @@ pub(crate) fn job_rows(
                     .clicked()
             {
                 act.show = Some(row.id);
+            }
+            if pause_button(ui, &row.cancellation) {
+                act.pause = Some(row.id);
             }
             if ui
                 .button("Cancel")
@@ -424,11 +429,5 @@ pub(crate) fn job_rows(
                 act.cancel_queued = Some(*id);
             }
         });
-    }
-    if let Some(error) = ended.1 {
-        ui.colored_label(ui.visuals().error_fg_color, error);
-    }
-    if let Some(message) = ended.0 {
-        ui.label(message);
     }
 }

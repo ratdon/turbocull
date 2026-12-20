@@ -276,6 +276,47 @@ fn size_options_apply_to_the_oriented_preview_without_enlarging() {
 }
 
 #[test]
+fn paused_conversion_waits_before_claiming_a_photo_and_wakes_on_cancel_or_resume() {
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    for cancel in [false, true] {
+        let scratch = Scratch::new();
+        write_photos(&scratch);
+        let session = open_scanned(&scratch);
+        let token = CancellationToken::default();
+        let snapshot = ConversionSnapshot::scanned(
+            &session.preview_reader().unwrap(),
+            session.export_snapshot(PhotoOrder::default()).unwrap(),
+            &token,
+        )
+        .unwrap();
+        let options = options(&scratch, "{date}", "{name}", CollisionPolicy::Stop);
+        let (sender, receiver) = mpsc::channel();
+        token.pause();
+        let report = std::thread::scope(|scope| {
+            let worker = scope.spawn(|| {
+                convert_to_jpeg(&snapshot, &options, &token, |progress| {
+                    sender.send(progress.done).unwrap();
+                })
+            });
+            let first = receiver.recv_timeout(Duration::from_secs(5));
+            let next = receiver.recv_timeout(Duration::from_millis(200));
+            if cancel {
+                token.cancel();
+            } else {
+                token.resume();
+            }
+            assert_eq!(first, Ok(0));
+            assert_eq!(next, Err(mpsc::RecvTimeoutError::Timeout));
+            worker.join().unwrap().unwrap()
+        });
+        assert_eq!(report.cancelled, cancel);
+        assert_eq!(report.written.is_empty(), cancel);
+    }
+}
+
+#[test]
 fn unsafe_targets_locked_leaves_and_cancellation_change_nothing() {
     let scratch = Scratch::new();
     write_photos(&scratch);

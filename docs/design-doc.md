@@ -893,7 +893,7 @@ CREATE INDEX IF NOT EXISTS idx_photos_capture ON photos(capture_time, capture_su
 **Scope and window**
 
 - **PLF-01** **Tools > File operations...** chooses a source folder and one job: Copy, Move, Rename, Copy + Rename, Move + Rename or Convert. There is no scan and no image in the window. If the source is the open folder, the culling commands run instead (Sections 10.1-10.4).
-- **PLF-02** A plain job shows a status-only OS window: progress, speed, **Cancel**, final report. Culling continues in the main window. Closing the status window does not cancel the job. The job strip lists the job and reopens its window.
+- **PLF-02** A plain job shows a status-only OS window: progress, speed, pause/play icons, **Cancel**, final report. The job strip and status window both pause and resume the individual job at safe boundaries. Paused jobs keep their folder locks. Culling continues in the main window. Closing the status window does not cancel the job. The job strip lists the job and reopens its window.
 - **PLF-03** The job takes the lock of each folder whose files or database it changes. It is refused when one of them is open or locked, in this instance or in another one.
 - **PLF-04** No filters: every supported photo in the source folder is part of the job, with its companions and sidecars as one bundle (XFR-06). Other files stay in place and are listed in the final report.
 
@@ -1016,7 +1016,7 @@ Purge XMP is a required operation.
 - **UI-01** Left to right: folder browser, resizable virtualized thumbnail grid, preview pane. Each side pane toggles independently. Hiding a side pane widens the grid; showing it restores its previous width where space permits.
 - **UI-02** All three panes resize within sensible minimum widths. Dragging a separator changes only its two adjacent panes. Keyboard-accessible resize controls do the same.
 - **UI-03** The grid has configurable thumbnail size/gap and visible rating/Keep indicators. Rating and tagging work in browser and fullscreen, including selected groups.
-- **UI-04** **The grid pane holds thumbnails only**. Filter, sort and group controls are dropdowns on toolbar row 1; messages, scan counts, the selection summary and photo details are in the bottom status bar. A panel above the grid opens only for a pending photo-identity review or sync conflicts.
+- **UI-04** **The grid pane holds thumbnails only**. Filter, sort and group controls are dropdowns on toolbar row 1; messages, scan counts, the selection summary and photo details are in the bottom status bar. Each status message and job result can be dismissed independently without clearing the problem history. A panel above the grid opens only for a pending photo-identity review or sync conflicts.
 - **UI-05** **Rating and Keep marks**: one star filled with the rating colour and the number inside (1 red, 2 orange, 3 yellow, 4 green, 5 blue; no star for 0); Keep is a green flag. They are painted at the top right of each tile, the preview pane and fullscreen, inset from the border. The histogram sits at the bottom right so it never hides them. In touchscreen mode the preview pane and fullscreen show the touch rating rows instead (Section 13.6); grid tiles keep the mark.
 - **UI-06** **Columns:** recompute from the width left after both visible side panes and controls: `max(1, floor((available_width + gap) / (thumbnail_width + gap)))`. Four/five columns without panes or two with panes are possible results, not hardcoded counts.
 
@@ -1058,7 +1058,7 @@ Purge XMP is a required operation.
 
 - **UI-27** Arrow-key navigation. The rating and Keep indicator is the only always-visible element unless the user pins a panel. In touchscreen mode the touch rating rows and the side arrows are also always visible (Section 13.6).
 - **UI-28** Every other control, panel and window auto-hides, including the filename and file-job status. The histogram stays shown while it is on.
-- **UI-29** Panels, each Hidden / Auto-Hide / Pinned: top thumbnail filmstrip; right EXIF pane (ISO, shutter, aperture and configured fields); bottom status/controls strip (filename, navigation, rating controls, zoom/detail status); left **info bar**. The file-job status strip auto-hides the same way.
+- **UI-29** Panels, each Hidden / Auto-Hide / Pinned: top thumbnail filmstrip; right EXIF pane (ISO, shutter, aperture and configured fields); bottom status/controls strip (filename, navigation, rating controls, zoom/detail status); left **info bar**. The file-job status strip auto-hides the same way. When both bottom strips are visible, the file-job strip and its dismissible messages stay at the window edge, below the photo controls.
 - **UI-30** Pointer proximity or keyboard focus reveals a panel. Panels float over the photo and never take image space.
 - **UI-31** Each panel has a title (its drag handle) and a pin icon, highlighted while pinned. A pinned panel stays shown (still floating). Clicking the pin again returns it to auto-hide.
 - **UI-32** Panels can be dragged anywhere for the session. **Reset Panel Positions** restores them.
@@ -1534,7 +1534,7 @@ Buttons: **Proceed With RAW Rendering** and **Cancel**.
 - **EXP-29** Rename only output JPEGs, never sources. Exclude every resolved output folder, database/sidecar file and job-owned temporary file from the input snapshot.
 - **EXP-30** Preflight all resolved folders and filename collisions together. Default **Ask**: one job-wide prompt **Skip / Overwrite / Rename / Cancel** (Section 10.3); the answer applies to the whole job.
 - **EXP-31** **Overwrite** sets the existing file aside, publishes the new output, then removes the old file; on failure the old file is restored. It never overwrites an output of the same job. **Rename** adds `-1`, `-2` ...
-- **EXP-32** Stage output safely. Show the bottom progress bar and per-file failures (Section 13.1). Support cancellation: remove only incomplete job-owned outputs; keep completed outputs and original media.
+- **EXP-32** Stage output safely. Show the bottom progress bar and per-file failures (Section 13.1). In the completion message, display Windows drive-letter output paths without the `\\?\` prefix; retain the original paths for filesystem operations. Support cancellation: remove only incomplete job-owned outputs; keep completed outputs and original media.
 - **EXP-33** Keep the last conversion values in memory when another folder opens in the same session, but always ask before starting that folder's job.
 - **EXP-34** **Placeholder pane:** the Convert Folder to JPEG form has a side pane that lists every name placeholder with its meaning and an example. A click inserts the placeholder into the **File name** or **Folder name** field.
 - **EXP-35** Bound export workers, decoded-buffer reservations and I/O. Export is lower priority than visible culling and yields during rapid navigation. Decode/resize/encode only as much as the output and available preview need. Measure contention with normal viewing; never assume background work is free.

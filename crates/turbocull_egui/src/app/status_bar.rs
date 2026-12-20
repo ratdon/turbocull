@@ -20,34 +20,63 @@ fn message_label(ui: &mut egui::Ui, text: &str, colour: egui::Color32) {
     ui.add(egui::Label::new(galley)).on_hover_text(text);
 }
 
+fn dismiss_clicked(ui: &mut egui::Ui, text: &str, error: bool) -> bool {
+    let colour = if error {
+        ui.visuals().error_fg_color
+    } else {
+        ui.visuals().text_color()
+    };
+    ui.horizontal(|ui| {
+        let clicked = ui
+            .small_button("×")
+            .on_hover_text("Dismiss message")
+            .clicked();
+        message_label(ui, text, colour);
+        clicked
+    })
+    .inner
+}
+
+pub(super) fn message_row(ui: &mut egui::Ui, message: &mut Option<String>, error: bool) {
+    if let Some(text) = message
+        && dismiss_clicked(ui, text, error)
+    {
+        *message = None;
+    }
+}
+
 impl DesktopApp {
     pub(crate) fn status_bar(&mut self, ui: &mut egui::Ui, act: &mut FrameActions) {
         egui::Panel::bottom("status-bar").show(ui, |ui| {
-            let (errors, messages): (Vec<_>, Vec<_>) = self
-                .status_messages()
-                .into_iter()
-                .partition(|(_, error)| *error);
-            if !errors.is_empty() {
-                let colour = ui.visuals().error_fg_color;
-                ui.horizontal(|ui| {
-                    ui.vertical(|ui| {
-                        for (text, _) in &errors {
-                            message_label(ui, text, colour);
+            let show_messages = self.settings.status_bar.messages;
+            let slots = self.status_slots();
+            for errors in [true, false] {
+                let mut shown = false;
+                for (index, &(slot, error, visible)) in slots.iter().enumerate() {
+                    if error != errors {
+                        continue;
+                    }
+                    // Some errors also gate viewer actions. Hide the row, not the failure.
+                    let key = ui.make_persistent_id(("dismissed-status", index));
+                    let dismissed = ui.data(|data| data.get_temp::<egui::Id>(key));
+                    let current = slot.as_ref().map(egui::Id::new);
+                    if dismissed.is_some() && dismissed != current {
+                        ui.data_mut(|data| data.remove::<egui::Id>(key));
+                    }
+                    if visible
+                        && (errors || show_messages)
+                        && dismissed != current
+                        && let Some(text) = slot
+                    {
+                        if dismiss_clicked(ui, text, errors) {
+                            ui.data_mut(|data| data.insert_temp(key, egui::Id::new(text)));
                         }
-                    });
-                });
-                ui.separator();
-            }
-            if !messages.is_empty() && self.settings.status_bar.messages {
-                let colour = ui.visuals().text_color();
-                ui.horizontal(|ui| {
-                    ui.vertical(|ui| {
-                        for (text, _) in &messages {
-                            message_label(ui, text, colour);
-                        }
-                    });
-                });
-                ui.separator();
+                        shown = true;
+                    }
+                }
+                if shown {
+                    ui.separator();
+                }
             }
             let any = |row| {
                 [StatusSide::Left, StatusSide::Right]
@@ -282,7 +311,7 @@ impl DesktopApp {
     }
 
     /// Messages and errors, oldest concern first; `true` marks an error.
-    pub(crate) fn status_messages(&self) -> Vec<(&str, bool)> {
+    fn status_slots(&self) -> [(&Option<String>, bool, bool); 15] {
         let retained = !self.retained_prompt;
         let image = self.selected_review.is_none() && !self.layout.preview_open;
         [
@@ -302,10 +331,15 @@ impl DesktopApp {
             (&self.selection_status, false, true),
             (&self.image_error, true, image),
         ]
-        .into_iter()
-        .filter(|(_, _, shown)| *shown)
-        .filter_map(|(text, error, _)| text.as_deref().map(|text| (text, error)))
-        .collect()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn status_messages(&self) -> Vec<(&str, bool)> {
+        self.status_slots()
+            .into_iter()
+            .filter(|(_, _, shown)| *shown)
+            .filter_map(|(text, error, _)| text.as_deref().map(|text| (text, error)))
+            .collect()
     }
 
     /// "Photo N of M" in the current sort and filter, or "K of M selected" for more than one

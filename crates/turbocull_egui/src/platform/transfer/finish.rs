@@ -87,6 +87,7 @@ impl FolderSession {
         let mut unrecorded = Vec::new();
         'temporary: for (bundle_index, bundle) in plan.bundles.iter().enumerate() {
             for (file_index, file) in bundle.files.iter().enumerate() {
+                cancellation.wait_while_paused();
                 if cancellation.is_cancelled() {
                     report.cancelled = true;
                     break 'temporary;

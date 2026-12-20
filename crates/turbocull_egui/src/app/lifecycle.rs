@@ -286,6 +286,14 @@ impl DesktopApp {
             }
         }
         // Waiting for a paused job would never finish.
+        if target == CloseTarget::App && !force {
+            for job in &self.conversions {
+                job.cancellation.resume();
+            }
+            for job in &self.plain.jobs {
+                job.cancellation.resume();
+            }
+        }
         if let Some(token) = &self.job_cancellation {
             token.resume();
         }

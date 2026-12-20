@@ -50,6 +50,14 @@ fn each_conversion_job_keeps_its_own_progress_cancel_and_end() {
         }
     }
     assert_eq!(cancels.len(), 2, "{cancels:?}");
+    let mut pauses = widgets(&context, "Pause");
+    assert_eq!(pauses.len(), 2);
+    pauses.sort_by(|a, b| a.center().y.total_cmp(&b.center().y));
+    click_at(&mut app, &context, pauses[1].center());
+    assert!(second_token.is_paused() && !first_token.is_paused());
+    frame_with(&mut app, &context, Vec::new());
+    super::paths::click(&mut app, &context, "Resume");
+    assert!(!second_token.is_paused());
     cancels.sort_by(|a, b| a.center().y.total_cmp(&b.center().y));
     click_at(&mut app, &context, cancels[1].center());
     assert!(second_token.is_cancelled() && !first_token.is_cancelled());

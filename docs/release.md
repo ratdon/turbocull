@@ -77,7 +77,7 @@ The ZIP and installer include `THIRD-PARTY-NOTICES.txt`, `CARGO-ABOUT-NOTICES.tx
 `NATIVE-NOTICES.txt`. The upstream `clipboard-win` Boost licence is included; review generic
 Apache-2.0 fallbacks and crates without their own licence texts before distribution.
 
-The installer is unsigned and does not request administrator privileges. It installs per user and adds a Start menu entry. Uninstall through **Installed apps**. It does not erase settings, photos, or decisions. Microsoft Visual C++ 2015–2022 Redistributable (x64) can still be required by bundled DLLs.
+The unsigned installer requires administrator approval and installs for all users under `Program Files\TurboCull` by default. It adds a Start menu entry and offers a shared desktop shortcut (unchecked by default). Uninstall through **Installed apps**. It does not erase settings, photos, or decisions. Microsoft Visual C++ 2015–2022 Redistributable (x64) can still be required by bundled DLLs.
 
 ## macOS and Linux
 

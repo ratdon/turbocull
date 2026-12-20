@@ -59,6 +59,7 @@ impl FolderSession {
             return report;
         }
         for alternative in alternatives {
+            cancellation.wait_while_paused();
             let result = (|| {
                 if cancellation.is_cancelled() {
                     return Err(FolderSessionError::Provider(ProviderError::Cancelled));

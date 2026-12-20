@@ -246,6 +246,7 @@ impl FolderSession {
         let total = scope.photos.len();
         let mut done = 0;
         for (index, (key, decision)) in scope.photos.iter().enumerate() {
+            cancellation.wait_while_paused();
             if cancellation.is_cancelled() {
                 report.cancelled = true;
                 break;

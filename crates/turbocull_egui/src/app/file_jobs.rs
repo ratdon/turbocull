@@ -65,7 +65,7 @@ impl DesktopApp {
         targets: Vec<PhotoRecordKey>,
     ) {
         self.job_label = label;
-        self.job_pausable = matches!(job, FileJob::Transfer { .. });
+        self.job_pausable = !matches!(job, FileJob::Rotate { .. });
         let kind = self.job_problem_kind(&job);
         let reads = match &start {
             JobStart::Seed(seed) => seed.reads(),

@@ -78,10 +78,10 @@ impl Job<'_> {
                     } else {
                         &uncancellable
                     };
+                    cancellation.wait_while_paused();
                     if cancellation.is_cancelled() {
                         return Err(FolderSessionError::Provider(ProviderError::Cancelled));
                     }
-                    cancellation.wait_while_paused();
                     let reference = self.references.get(&file.source_name);
                     if !stages.published.contains(&member) {
                         let reference = reference.ok_or_else(|| changed(file))?;

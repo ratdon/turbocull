@@ -14,9 +14,9 @@ AppName=TurboCull
 AppVersion={#AppVersion}
 AppPublisher=ratdon
 AppPublisherURL=https://github.com/ratdon/TurboCull
-DefaultDirName={localappdata}\Programs\TurboCull
+DefaultDirName={commonpf}\TurboCull
 DefaultGroupName=TurboCull
-PrivilegesRequired=lowest
+PrivilegesRequired=admin
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 SetupIconFile={#StageDir}\TurboCull.ico
@@ -27,8 +27,12 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 
+[Tasks]
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+
 [Files]
 Source: "{#StageDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\TurboCull"; Filename: "{app}\TurboCull.exe"; WorkingDir: "{app}"
+Name: "{commondesktop}\TurboCull"; Filename: "{app}\TurboCull.exe"; WorkingDir: "{app}"; Tasks: desktopicon

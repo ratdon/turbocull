@@ -163,8 +163,8 @@ pub(super) struct LayoutState {
     jobs: Reveal,
     jobs_hovered: bool,
     pub(super) jobs_visible: bool,
-    /// Height of the floating status strip in the last frame, when it was shown.
-    status_height: Option<f32>,
+    /// Bottom boundary when the floating status strip was last drawn.
+    status_bottom: Option<f32>,
     /// Input time of the last fullscreen pointer input; `None` until the first fullscreen frame.
     pointer_active_at: Option<f64>,
 }
@@ -192,7 +192,7 @@ impl LayoutState {
             jobs: Reveal::default(),
             jobs_hovered: false,
             jobs_visible: false,
-            status_height: None,
+            status_bottom: None,
             pointer_active_at: None,
         };
         state.apply(settings);
@@ -246,8 +246,8 @@ impl LayoutState {
         egui::Id::new(("fullscreen-panel", panel.index(), self.position_generation))
     }
 
-    /// Fullscreen file-job strip: revealed near the bottom edge (above the status strip when
-    /// that shows) and floating over the photo, so it never takes photo space. In touchscreen
+    /// Fullscreen file-job strip: fixed to the bottom edge when revealed, and floating
+    /// over the photo, so it never takes photo space. In touchscreen
     /// mode (`touch_running` is `Some`) the pointer never reveals it: it shows only while a
     /// job runs (owner decision 2026-10-23 (b)).
     pub(super) fn fullscreen_jobs(
@@ -255,7 +255,7 @@ impl LayoutState {
         ui: &egui::Ui,
         touch_running: Option<bool>,
         body: impl FnOnce(&mut egui::Ui),
-    ) {
+    ) -> Option<egui::Rect> {
         let context = ui.ctx().clone();
         let (mode, wanted) = match touch_running {
             Some(true) => (PanelMode::Pinned, true),
@@ -268,12 +268,11 @@ impl LayoutState {
         self.jobs_visible = update_reveal(&mut self.jobs, mode, wanted, self.hide_delay, &context);
         if !self.jobs_visible {
             self.jobs_hovered = false;
-            return;
+            return None;
         }
-        let lift = self.status_height.map_or(0.0, |height| height + 4.0);
         let width = (ui.max_rect().width() * 0.8).max(320.0);
         let response = egui::Area::new(egui::Id::new("fullscreen-jobs-overlay"))
-            .anchor(egui::Align2::CENTER_BOTTOM, egui::vec2(0.0, -lift))
+            .anchor(egui::Align2::CENTER_BOTTOM, egui::Vec2::ZERO)
             .order(egui::Order::Foreground)
             .show(&context, |ui| {
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
@@ -283,6 +282,7 @@ impl LayoutState {
             })
             .response;
         self.jobs_hovered = response.contains_pointer();
+        Some(response.rect)
     }
 
     /// Chosen width of `pane` in points at the last frame's text size.

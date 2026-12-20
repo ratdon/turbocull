@@ -56,7 +56,6 @@ impl DesktopApp {
         self.layout.jobs = Reveal::default();
         self.layout.jobs_hovered = false;
         self.layout.jobs_visible = false;
-        self.layout.status_height = None;
         self.layout.pointer_active_at = None;
         context.send_viewport_cmd(egui::ViewportCommand::Fullscreen(on));
     }
@@ -86,7 +85,11 @@ impl DesktopApp {
     /// Fullscreen: the photo fills the window and only its rating and Keep stay visible unless
     /// a panel is pinned. Panels float over the photo (never taking its space), appear near
     /// their home edge, can be dragged anywhere by their title, and hide after the delay.
-    pub(crate) fn fullscreen_ui(&mut self, ui: &mut egui::Ui) -> PreviewActions {
+    pub(crate) fn fullscreen_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        jobs_rect: Option<egui::Rect>,
+    ) -> PreviewActions {
         let mut actions = PreviewActions::default();
         let context = ui.ctx().clone();
         let screen = ui.max_rect();
@@ -120,20 +123,39 @@ impl DesktopApp {
             });
         let mut hovered = [false; 4];
         let mut pin_clicked = None;
-        self.layout.status_height = None;
         for panel in FullscreenPanel::ALL {
             if !visible[panel.index()] {
                 continue;
             }
             let pinned = self.layout.panel(panel) == PanelMode::Pinned;
             let frame = panel_frame(ui.style(), self.layout.opacity[panel.index()]);
-            let (pivot, home) = panel.home(screen);
-            let response = egui::Area::new(self.layout.panel_area_id(panel))
+            let id = self.layout.panel_area_id(panel);
+            let mut bounds = screen;
+            if panel == FullscreenPanel::Status
+                && let Some(jobs) = jobs_rect
+            {
+                bounds.max.y = (jobs.top() - 4.0).max(bounds.top());
+            }
+            let (pivot, home) = panel.home(bounds);
+            let mut area = egui::Area::new(id)
                 .pivot(pivot)
                 .default_pos(home)
                 .movable(true)
                 .constrain(true)
-                .order(egui::Order::Foreground)
+                .order(egui::Order::Foreground);
+            if panel == FullscreenPanel::Status {
+                area = area.constrain_to(bounds);
+                // Follow the bottom boundary without resetting a position the user dragged to.
+                if let Some(previous) = self.layout.status_bottom
+                    && let Some(position) =
+                        egui::AreaState::load(&context, id).and_then(|state| state.pivot_pos)
+                    && (position.y - previous).abs() <= 1.0
+                {
+                    area = area.current_pos(egui::pos2(position.x, home.y));
+                }
+                self.layout.status_bottom = Some(home.y);
+            }
+            let response = area
                 .show(&context, |ui| {
                     frame.show(ui, |ui| {
                         if panel_header(ui, panel, pinned) {
@@ -155,9 +177,6 @@ impl DesktopApp {
                 })
                 .response;
             hovered[panel.index()] = response.contains_pointer();
-            if panel == FullscreenPanel::Status {
-                self.layout.status_height = Some(response.rect.height());
-            }
         }
         self.layout.hovered = hovered;
         if let Some(panel) = pin_clicked {

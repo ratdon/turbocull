@@ -21,6 +21,73 @@ const ERROR: &str = "Copy stopped: the target is full";
 const MESSAGE: &str = "Copied 3 photo(s)";
 
 #[test]
+fn dismissing_a_message_keeps_other_rows_and_allows_new_messages() {
+    let context = debug_context();
+    let mut app = DesktopApp::new(Default::default());
+    app.job_message = Some(MESSAGE.into());
+    app.job_error = Some(ERROR.into());
+    settle(&mut app, &context);
+    let close = widgets(&context, "×")
+        .into_iter()
+        .max_by(|a, b| a.center().y.total_cmp(&b.center().y))
+        .unwrap();
+    super::paths::click_at(&mut app, &context, close.center());
+    settle(&mut app, &context);
+    assert!(widgets(&context, MESSAGE).is_empty());
+    one(&context, ERROR);
+    app.job_message = Some("Copied 4 photo(s)".into());
+    settle(&mut app, &context);
+    one(&context, "Copied 4 photo(s)");
+    stop_app(app);
+}
+
+#[test]
+fn fullscreen_job_message_stays_below_the_auto_hiding_status_strip() {
+    use crate::panes::FullscreenPanel;
+    use eframe::egui::{AreaState, Event};
+    use turbocull_core::settings::layout::PanelMode;
+
+    let context = debug_context();
+    let mut app = DesktopApp::new(Default::default());
+    let panel = FullscreenPanel::Status;
+    app.layout.fullscreen = true;
+    app.layout.hide_delay = Duration::ZERO;
+    app.convert_message = Some(MESSAGE.into());
+    settle(&mut app, &context);
+
+    let bottom = context.content_rect().center_bottom();
+    frame_with(
+        &mut app,
+        &context,
+        vec![Event::PointerMoved(bottom - eframe::egui::vec2(0.0, 2.0))],
+    );
+    settle(&mut app, &context);
+    assert!(app.layout.shown[panel.index()]);
+    let status_rect = || {
+        AreaState::load(&context, app.layout.panel_area_id(panel))
+            .unwrap()
+            .rect()
+    };
+    let close = one(&context, "×");
+    assert!(status_rect().bottom() <= close.top());
+
+    app.layout.set_panel(panel, PanelMode::Hidden);
+    settle(&mut app, &context);
+    assert_eq!(one(&context, "×"), close);
+
+    app.layout.set_panel(panel, PanelMode::Pinned);
+    settle(&mut app, &context);
+    assert_eq!(one(&context, "×"), close);
+    super::paths::click_at(&mut app, &context, close.center());
+    assert!(app.convert_message.is_none());
+    assert!(widgets(&context, "×").is_empty());
+    let id = app.layout.panel_area_id(panel);
+    let status = AreaState::load(&context, id).unwrap().rect();
+    assert!((status.bottom() - bottom.y).abs() <= 1.0);
+    stop_app(app);
+}
+
+#[test]
 fn status_rows_stack_errors_messages_folder_and_photo_and_show_only_with_text() {
     let _preview_guard = PREVIEW_TEST_LOCK
         .lock()
