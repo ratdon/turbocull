@@ -1,6 +1,6 @@
-//! Explicit ratings-only XMP jobs (design Section 11): export star ratings to `<stem>.xmp`
-//! sidecars, import valid ratings back (read-only), and purge only sidecars TurboCull created
-//! and nobody changed since. All run on a job session under the held folder lock and never
+//! Explicit XMP jobs (design Section 11): exchange star ratings and Keep flags through
+//! `<stem>.xmp` sidecars and purge only sidecars TurboCull created and nobody changed since.
+//! All run on a job session under the held folder lock and never
 //! touch image files. Each sidecar write is
 //! staged, flushed and published atomically, then recorded; an interruption can only leave a
 //! job-owned staged file (removed by the next job) or a record that is more conservative than
@@ -18,8 +18,9 @@ use turbocull_core::filesystem::{ProviderError, RelativeLocator};
 use turbocull_core::jobs::CancellationToken;
 use turbocull_core::review::PhotoRecordKey;
 use turbocull_core::xmp::{
-    self, AssociationError, SidecarRating, SidecarTarget, XmpError, content_digest, folded_names,
-    is_staged_sidecar_name, new_sidecar, primary_stems, sidecar_target, staged_sidecar_name,
+    self, AssociationError, SidecarDecision, SidecarKeep, SidecarRating, SidecarTarget, XmpError,
+    content_digest, folded_names, is_staged_sidecar_name, new_sidecar, primary_stems,
+    sidecar_target, staged_sidecar_name,
 };
 
 use super::transfer::{list_root, publish_no_replace, sync_folder};
@@ -61,37 +62,30 @@ pub struct XmpPurgeReport {
 
 #[derive(Debug, Default)]
 pub struct XmpImportReport {
-    /// `(photo, rating)` applied as new decisions.
-    pub imported: Vec<(String, u8)>,
-    /// Photos whose sidecar already held TurboCull's rating.
+    /// Photos whose star rating or Keep flag changed.
+    pub imported: Vec<String>,
+    /// Photos whose supplied fields already matched TurboCull's decision.
     pub unchanged: Vec<String>,
     /// Photos whose sidecar marker is older than the database's own stamp, so the sidecar
     /// loses and nothing was imported.
     pub older: Vec<String>,
-    /// Photos with no sidecar or no rating in it; their TurboCull rating is kept.
-    pub no_rating: Vec<String>,
+    /// Photos with no sidecar or neither decision field present.
+    pub no_decision: Vec<String>,
     /// `(sidecar, value)` ratings other than 0-5 (for example `-1`): kept, not imported.
     pub unsupported: Vec<(String, String)>,
+    /// `(sidecar, value)` for unsupported Keep values, including rejected (`-1`).
+    pub unsupported_keep: Vec<(String, String)>,
     /// `(photo, reason)` for photos whose sidecar could not be used.
     pub failed: Vec<(String, String)>,
-    /// Cancelled before applying: no rating was changed.
+    /// Cancelled before applying: no decision was changed.
     pub cancelled: bool,
 }
 
 #[derive(Debug, Default)]
 pub struct XmpRebuildReport {
-    /// Photos whose ratings were read from sidecars and written to the new database.
-    pub rebuilt: Vec<(String, u8)>,
-    /// Photos that had no sidecar or no rating; database has no rating for them.
-    pub no_rating: Vec<String>,
-    /// `(sidecar, value)` ratings other than 0-5 (for example `-1`): kept in sidecar, not imported.
-    pub unsupported: Vec<(String, String)>,
-    /// `(photo, reason)` for photos that could not be processed.
-    pub failed: Vec<(String, String)>,
-    /// Path to the backup of the previous database.
-    pub backup_path: Option<String>,
-    /// Cancelled before completing: no database was replaced.
-    pub cancelled: bool,
+    pub decisions: XmpImportReport,
+    /// Path to the backup made before applying any decisions.
+    pub backup_path: String,
 }
 
 fn job_id() -> String {

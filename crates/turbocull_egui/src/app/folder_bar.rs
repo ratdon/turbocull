@@ -2,6 +2,7 @@
 //! database controls. Also draws the XMP menu contents and confirmation dialog.
 
 use super::frame::FrameActions;
+use crate::commands::Command;
 use crate::pickers::{DECISIONS_COPY_FOLDER, MERGE_DECISIONS_FILE, OPEN_FOLDER};
 use crate::*;
 
@@ -215,46 +216,52 @@ impl DesktopApp {
     }
 
     pub(super) fn xmp_menu(&mut self, ui: &mut eframe::egui::Ui, act: &mut FrameActions) {
-        ui.weak("Star ratings (0-5) in <name>.xmp sidecars");
-        ui.radio_value(&mut self.xmp_whole_folder, false, "Selected photos");
-        ui.radio_value(&mut self.xmp_whole_folder, true, "Whole folder");
+        ui.weak("Star ratings and Keep flags in XMP sidecars");
+        if ui
+            .selectable_label(!self.xmp_whole_folder, "Selected photos")
+            .clicked()
+        {
+            self.xmp_whole_folder = false;
+        }
+        if ui
+            .selectable_label(self.xmp_whole_folder, "Whole folder")
+            .clicked()
+        {
+            self.xmp_whole_folder = true;
+        }
         ui.separator();
-        let scoped = self.pending_job.is_none()
-            && self.pending_scan.is_none()
-            && self.xmp_confirm.is_none()
-            && (self.xmp_whole_folder || self.has_targets());
-        let ready = scoped && self.folder_write_enabled;
         let items = [
             (
                 XmpAction::Export,
-                "Export Star Ratings...",
-                ready,
-                "Writes only star ratings; other sidecar contents are kept and photos never change. Needs writes on.",
+                Command::ExportXmp,
+                "Export Ratings and Keep Flags...",
+                "Writes ratings and Keep flags without changing photos or unrelated sidecar fields.",
             ),
             (
                 XmpAction::Import,
-                "Import Star Ratings...",
-                scoped,
-                "Replaces TurboCull ratings with valid 0-5 sidecar ratings; sidecars and photos are only read",
+                Command::ImportXmp,
+                "Import Ratings and Keep Flags...",
+                "Reads sidecars and updates the working database; sidecars and photos do not change.",
             ),
             (
                 XmpAction::Purge,
+                Command::PurgeXmp,
                 "Purge XMP...",
-                ready,
-                "Deletes only sidecars TurboCull created that nothing changed since; ratings in TurboCull stay",
+                "Deletes only proven TurboCull-owned, unchanged sidecars. May remove just the TurboCull marker from other sidecars. Database decisions do not change.",
             ),
             (
                 XmpAction::Rebuild,
+                Command::RebuildXmp,
                 "Rebuild Database From XMP...",
-                ready,
-                "Backs up the database, then rebuilds ratings from sidecars",
+                "Backs up the working database, then restores ratings and Keep flags from sidecars.",
             ),
         ];
-        for (action, label, enabled, help) in items {
+        for (action, command, label, help) in items {
+            let state = self.command_state(command);
             if ui
-                .add_enabled(enabled, eframe::egui::Button::new(label))
+                .add_enabled(state.is_ok(), eframe::egui::Button::new(label))
                 .on_hover_text(help)
-                .on_disabled_hover_text(help)
+                .on_disabled_hover_text(state.err().unwrap_or(help))
                 .clicked()
             {
                 act.xmp_request = Some(action);
@@ -270,16 +277,16 @@ impl DesktopApp {
         let count = targets.len();
         let text = match action {
             XmpAction::Purge => format!(
-                "Purge XMP for {count} photo(s)? Only sidecars TurboCull created and nobody changed since are deleted; every other sidecar is kept and listed."
+                "Purge XMP for {count} photo(s)? Only proven TurboCull-owned, unchanged sidecars are deleted. Other sidecars are kept; where safe, only the TurboCull marker is removed."
             ),
-            XmpAction::Export => format!(
-                "Export star ratings of {count} photo(s) to their XMP sidecars in this folder?"
-            ),
+            XmpAction::Export => {
+                format!("Export star ratings and Keep flags for {count} photo(s) to XMP sidecars?")
+            }
             XmpAction::Import => format!(
-                "Import star ratings for {count} photo(s) from their XMP sidecars? Each valid 0-5 rating replaces the TurboCull rating as a new decision. Photos without a sidecar rating keep theirs; other values such as -1 are listed, not imported. Keep and groups do not change."
+                "Import star ratings and Keep flags for {count} photo(s)? Missing or unsupported values leave the corresponding field unchanged. Older TurboCull sidecars do not override newer decisions. Groups do not change."
             ),
             XmpAction::Rebuild => format!(
-                "Rebuild ratings from XMP for {count} photo(s)? A backup of {} is created first. A sidecar with extra fields wins; otherwise the latest wins.",
+                "Restore ratings and Keep flags from XMP for {count} photo(s)? A backup of {} is created first. A sidecar with extra fields wins; otherwise the latest wins. Missing or unsupported values leave the corresponding field unchanged.",
                 if self.direct_mode() {
                     "the folder database (.turbocull.db.backup-<time> in this folder)"
                 } else {

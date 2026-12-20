@@ -1,4 +1,4 @@
-//! Purge, rating import and database rebuild from XMP sidecars.
+//! Purge, decision import and database rebuild from XMP sidecars.
 
 use std::path::PathBuf;
 
@@ -136,23 +136,52 @@ impl FolderSession {
         Ok(report)
     }
 
-    /// Reads the targets' `<stem>.xmp` ratings and, unless cancelled, applies every valid
-    /// 0-5 rating that differs as one new decision transaction (design Section 11.2). Only
-    /// the local database changes: sidecars and photos are read, never written. A missing
-    /// rating never clears one; unsupported values such as `-1` are reported, not imported.
-    ///
-    /// **Which side wins** (owner decision 2026-10-05): a sidecar carrying no
-    /// `turbocull:updated_at` marker was written by another application, so it always wins.
-    /// With a marker on both sides, the later marker wins, and an equal stamp goes to the
-    /// sidecar. The `xmp:Pick` keep flag is written and read by the core policy but is **not
-    /// imported yet** - TurboCull's import applies ratings only.
-    pub fn import_ratings_from_xmp(
+    /// Imports valid ratings and Keep flags as one decision transaction. Sidecars and photos
+    /// are never written. A sidecar with no marker or one at least as new as the database wins.
+    pub fn import_decisions_from_xmp(
         &mut self,
         targets: &[PhotoRecordKey],
         cancellation: &CancellationToken,
-        mut on_progress: impl FnMut(XmpProgress),
+        on_progress: impl FnMut(XmpProgress),
     ) -> Result<XmpImportReport, FolderSessionError> {
         let scope = self.xmp_scope(targets, false, cancellation)?;
+        self.apply_xmp_decisions(scope, false, cancellation, on_progress)
+    }
+
+    /// Creates a backup beside the working database, then imports decisions. Unlike ordinary
+    /// import, a sidecar with third-party fields wins even if its TurboCull marker is older.
+    pub fn rebuild_database_from_xmp(
+        &mut self,
+        targets: &[PhotoRecordKey],
+        cancellation: &CancellationToken,
+        on_progress: impl FnMut(XmpProgress),
+    ) -> Result<XmpRebuildReport, FolderSessionError> {
+        let scope = self.xmp_scope(targets, false, cancellation)?;
+        let suffix = format!("backup-{}", job_id());
+        let backup = if self.is_direct() {
+            let mut path = self.portable_path().into_os_string();
+            path.push(format!(".{suffix}"));
+            PathBuf::from(path)
+        } else {
+            self.local_state_path().with_extension(suffix)
+        };
+        self.db_mut()?
+            .backup_to(&backup)
+            .map_err(FolderSessionError::Database)?;
+        let decisions = self.apply_xmp_decisions(scope, true, cancellation, on_progress)?;
+        Ok(XmpRebuildReport {
+            decisions,
+            backup_path: backup.display().to_string(),
+        })
+    }
+
+    fn apply_xmp_decisions(
+        &mut self,
+        scope: Scope,
+        prefer_foreign: bool,
+        cancellation: &CancellationToken,
+        mut on_progress: impl FnMut(XmpProgress),
+    ) -> Result<XmpImportReport, FolderSessionError> {
         let folder = self.folder().to_owned();
         let mut report = XmpImportReport::default();
         let mut candidates = Vec::new();
@@ -173,7 +202,7 @@ impl FolderSession {
             };
             let name = match sidecar_target(photo, &scope.primaries, &scope.folded) {
                 Ok(SidecarTarget::New(_)) => {
-                    report.no_rating.push(photo.clone());
+                    report.no_decision.push(photo.clone());
                     continue;
                 }
                 Ok(SidecarTarget::Existing(name)) => name,
@@ -187,168 +216,68 @@ impl FolderSession {
             let sidecar = read_sidecar(&folder.join(&name)).and_then(|(bytes, _)| {
                 let text = xmp::sidecar_text(&bytes).map_err(|error| xmp_error_text(&error))?;
                 let rating = xmp::read_rating(text).map_err(|error| xmp_error_text(&error))?;
+                let keep = xmp::read_keep(text).map_err(|error| xmp_error_text(&error))?;
                 let marker = xmp::read_marker(text).map_err(|error| xmp_error_text(&error))?;
-                Ok((rating, marker.value()))
+                let wins = marker
+                    .value()
+                    .is_none_or(|stamp| stamp >= current.updated_at)
+                    || (prefer_foreign && xmp::has_extra_fields(text));
+                Ok((rating, keep, wins))
             });
-            match sidecar {
-                Ok((SidecarRating::Valid(rating), marker)) => {
-                    // The marker is absent (another tool wrote last) or not older than the
-                    // database's own stamp: the sidecar wins.
-                    let sidecar_wins = marker.is_none_or(|stamp| stamp >= current.updated_at);
-                    if !sidecar_wins {
-                        report.older.push(photo.clone());
-                    } else if rating == current.rating {
-                        report.unchanged.push(photo.clone());
-                    } else {
-                        candidates.push((key.clone(), rating));
-                    }
+            let (rating, keep, wins) = match sidecar {
+                Ok(sidecar) => sidecar,
+                Err(reason) => {
+                    report.failed.push((photo.clone(), reason));
+                    continue;
                 }
-                Ok((SidecarRating::Absent, _)) => report.no_rating.push(photo.clone()),
-                Ok((SidecarRating::Unsupported(value), _)) => {
-                    report.unsupported.push((name, value));
+            };
+            let absent = rating == SidecarRating::Absent && keep == SidecarKeep::Absent;
+            let rating = match rating {
+                SidecarRating::Absent => None,
+                SidecarRating::Valid(value) => Some(value),
+                SidecarRating::Unsupported(value) => {
+                    report.unsupported.push((name.clone(), value));
+                    None
                 }
-                Err(reason) => report.failed.push((photo.clone(), reason)),
+            };
+            let keep = match keep {
+                SidecarKeep::Absent => None,
+                SidecarKeep::Keep => Some(true),
+                SidecarKeep::Unflagged => Some(false),
+                SidecarKeep::Rejected => {
+                    report.unsupported_keep.push((name, "-1".into()));
+                    None
+                }
+                SidecarKeep::Unsupported(value) => {
+                    report.unsupported_keep.push((name, value));
+                    None
+                }
+            };
+            if absent {
+                report.no_decision.push(photo.clone());
+            } else if rating.is_some() || keep.is_some() {
+                if !wins {
+                    report.older.push(photo.clone());
+                } else if rating.is_none_or(|value| value == current.rating)
+                    && keep.is_none_or(|value| value == current.tagged)
+                {
+                    report.unchanged.push(photo.clone());
+                } else {
+                    candidates.push((key.clone(), SidecarDecision { rating, keep }));
+                }
             }
-        }
-        if cancellation.is_cancelled() {
-            report.cancelled = true;
-            return Ok(report);
         }
         let mut verified = Vec::with_capacity(candidates.len());
-        for (key, rating) in candidates {
-            let locator = RelativeLocator::new(vec![key.relative_path.clone()])
-                .map_err(FolderSessionError::Provider)?;
-            match self.verify_photo_target(&key.metadata_hash, &locator) {
-                Ok(()) => verified.push((key, rating)),
-                Err(FolderSessionError::Database(
-                    DatabaseError::FileVersionMismatch
-                    | DatabaseError::FileVersionUnavailable
-                    | DatabaseError::PhotoNotFound,
-                )) => report.failed.push((
-                    key.relative_path,
-                    "photo file changed since the last scan; scan again".into(),
-                )),
-                Err(FolderSessionError::Provider(error)) if error != ProviderError::Offline => {
-                    report.failed.push((
-                        key.relative_path,
-                        format!("photo file unavailable ({error})"),
-                    ));
-                }
-                Err(error) => return Err(error),
-            }
-        }
-        on_progress(XmpProgress { done: total, total });
-        if verified.is_empty() {
-            return Ok(report);
-        }
-        self.verify_identity()?;
-        self.db_mut()?
-            .import_ratings(&verified)
-            .map_err(FolderSessionError::Database)?;
-        report.imported = verified
-            .into_iter()
-            .map(|(key, rating)| (key.relative_path, rating))
-            .collect();
-        Ok(report)
-    }
-
-    /// Rebuilds the targets' ratings from their `<stem>.xmp` sidecars (design Section 11.2,
-    /// owner decision 2026-10-05). A dated copy of the working database (the local state, or
-    /// the folder's `.turbocull.db` in direct mode) is made beside it first, through the
-    /// SQLite backup API, and is never written afterwards. A sidecar
-    /// holding fields another application wrote wins whatever its marker says; otherwise
-    /// the import rule applies (no marker, or a marker not older than the database, wins).
-    /// Winning ratings that differ are applied as one decision transaction; ratings only,
-    /// as for import.
-    pub fn rebuild_database_from_xmp(
-        &mut self,
-        targets: &[PhotoRecordKey],
-        cancellation: &CancellationToken,
-        mut on_progress: impl FnMut(XmpProgress),
-    ) -> Result<XmpRebuildReport, FolderSessionError> {
-        let scope = self.xmp_scope(targets, false, cancellation)?;
-        let folder = self.folder().to_owned();
-        let mut report = XmpRebuildReport::default();
-        let total = scope.photos.len();
-
-        let stamp = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_err(|_| FolderSessionError::Database(DatabaseError::ClockUnavailable))?
-            .as_secs();
-        // Beside the database being rebuilt (design Section 11.2): in direct mode that is
-        // the folder's `.turbocull.db`.
-        let backup_path = if self.is_direct() {
-            let mut name = self.portable_path().into_os_string();
-            name.push(format!(".backup-{stamp}"));
-            PathBuf::from(name)
-        } else {
-            self.local_state_path()
-                .with_extension(format!("backup-{stamp}"))
-        };
-        self.db_mut()?
-            .backup_to(&backup_path)
-            .map_err(FolderSessionError::Database)?;
-        report.backup_path = Some(backup_path.display().to_string());
-
-        let mut candidates = Vec::new();
-        for (index, (key, current)) in scope.photos.iter().enumerate() {
+        for (key, decision) in candidates {
             cancellation.wait_while_paused();
             if cancellation.is_cancelled() {
                 report.cancelled = true;
                 return Ok(report);
             }
-            on_progress(XmpProgress { done: index, total });
-            let photo = &key.relative_path;
-            let Some(current) = *current else {
-                report
-                    .failed
-                    .push((photo.clone(), "no longer a reviewable photo".into()));
-                continue;
-            };
-            let name = match sidecar_target(photo, &scope.primaries, &scope.folded) {
-                Ok(SidecarTarget::New(_)) => {
-                    report.no_rating.push(photo.clone());
-                    continue;
-                }
-                Ok(SidecarTarget::Existing(name)) => name,
-                Err(error) => {
-                    report
-                        .failed
-                        .push((photo.clone(), association_text(error).into()));
-                    continue;
-                }
-            };
-            let sidecar = read_sidecar(&folder.join(&name)).and_then(|(bytes, _)| {
-                let text = xmp::sidecar_text(&bytes).map_err(|error| xmp_error_text(&error))?;
-                let rating = xmp::read_rating(text).map_err(|error| xmp_error_text(&error))?;
-                let marker = xmp::read_marker(text).map_err(|error| xmp_error_text(&error))?;
-                Ok((rating, marker.value(), xmp::has_extra_fields(text)))
-            });
-            match sidecar {
-                Ok((SidecarRating::Valid(rating), marker, foreign)) => {
-                    let sidecar_wins =
-                        foreign || marker.is_none_or(|stamp| stamp >= current.updated_at);
-                    if sidecar_wins && rating != current.rating {
-                        candidates.push((key.clone(), rating));
-                    }
-                }
-                Ok((SidecarRating::Absent, _, _)) => report.no_rating.push(photo.clone()),
-                Ok((SidecarRating::Unsupported(value), _, _)) => {
-                    report.unsupported.push((name, value));
-                }
-                Err(reason) => report.failed.push((photo.clone(), reason)),
-            }
-        }
-        if cancellation.is_cancelled() {
-            report.cancelled = true;
-            return Ok(report);
-        }
-        let mut verified = Vec::with_capacity(candidates.len());
-        for (key, rating) in candidates {
             let locator = RelativeLocator::new(vec![key.relative_path.clone()])
                 .map_err(FolderSessionError::Provider)?;
             match self.verify_photo_target(&key.metadata_hash, &locator) {
-                Ok(()) => verified.push((key, rating)),
+                Ok(()) => verified.push((key, decision)),
                 Err(FolderSessionError::Database(
                     DatabaseError::FileVersionMismatch
                     | DatabaseError::FileVersionUnavailable
@@ -367,16 +296,20 @@ impl FolderSession {
             }
         }
         on_progress(XmpProgress { done: total, total });
+        if cancellation.is_cancelled() {
+            report.cancelled = true;
+            return Ok(report);
+        }
         if verified.is_empty() {
             return Ok(report);
         }
         self.verify_identity()?;
         self.db_mut()?
-            .import_ratings(&verified)
+            .import_xmp_decisions(&verified)
             .map_err(FolderSessionError::Database)?;
-        report.rebuilt = verified
+        report.imported = verified
             .into_iter()
-            .map(|(key, rating)| (key.relative_path, rating))
+            .map(|(key, _)| key.relative_path)
             .collect();
         Ok(report)
     }

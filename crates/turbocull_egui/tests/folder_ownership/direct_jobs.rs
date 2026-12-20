@@ -142,8 +142,8 @@ fn rename_and_xmp_jobs_in_a_direct_mode_folder_change_the_folder_database_and_jo
     let rebuild = job
         .rebuild_database_from_xmp(&renamed, &CancellationToken::default(), |_| {})
         .unwrap();
-    assert!(rebuild.rebuilt.is_empty() && rebuild.failed.is_empty());
-    let backup = PathBuf::from(rebuild.backup_path.unwrap());
+    assert!(rebuild.decisions.imported.is_empty() && rebuild.decisions.failed.is_empty());
+    let backup = PathBuf::from(rebuild.backup_path);
     assert_eq!(
         backup.parent().unwrap(),
         fs::canonicalize(&folder).unwrap(),
@@ -182,7 +182,7 @@ fn rename_and_xmp_jobs_in_a_direct_mode_folder_change_the_folder_database_and_jo
     );
     let renamed = photos(&other);
     let import = other
-        .import_ratings_from_xmp(&renamed, &CancellationToken::default(), |_| {})
+        .import_decisions_from_xmp(&renamed, &CancellationToken::default(), |_| {})
         .unwrap();
     assert_eq!(import.unchanged.len(), 2, "{import:?}");
     let purge = other

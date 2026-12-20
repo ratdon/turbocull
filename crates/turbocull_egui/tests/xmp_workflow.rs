@@ -424,14 +424,20 @@ fn a_moved_sidecar_is_never_purgeable_on_either_side() {
 }
 
 #[test]
-fn import_applies_only_valid_sidecar_ratings_after_the_whole_read() {
+fn import_applies_valid_sidecar_fields_independently_after_the_whole_read() {
     let scratch = Scratch::new();
     let folder = scratch.folder();
     let sidecars = [
         ("A.xmp", LIGHTROOM.to_string()),
-        ("B.xmp", LIGHTROOM.replace("\"1\"", "\"-1\"")),
+        (
+            "B.xmp",
+            LIGHTROOM.replace("xmp:Rating=\"1\"", "xmp:Pick=\"1\""),
+        ),
         ("D.xmp", "<x:xmpmeta><unclosed>".to_string()),
-        ("E.xmp", LIGHTROOM.to_string()),
+        (
+            "E.xmp",
+            LIGHTROOM.replace("xmp:Rating=\"1\"", "xmp:Rating=\"1\" xmp:Pick=\"-1\""),
+        ),
         ("F.xmp", LIGHTROOM.replace("\"1\"", "\"5\"")),
     ];
     for (name, text) in &sidecars {
@@ -475,7 +481,7 @@ fn import_applies_only_valid_sidecar_ratings_after_the_whole_read() {
     // Cancelling while reading applies nothing, even ratings already read.
     let cancellation = CancellationToken::default();
     let report = session
-        .import_ratings_from_xmp(&keys, &cancellation, |progress| {
+        .import_decisions_from_xmp(&keys, &cancellation, |progress| {
             if progress.done == 2 {
                 cancellation.cancel();
             }
@@ -486,15 +492,15 @@ fn import_applies_only_valid_sidecar_ratings_after_the_whole_read() {
 
     let generation = session.sync_status().unwrap().generation;
     let report = session
-        .import_ratings_from_xmp(&keys, &CancellationToken::default(), |_| {})
+        .import_decisions_from_xmp(&keys, &CancellationToken::default(), |_| {})
         .unwrap();
     assert!(!report.cancelled);
-    assert_eq!(report.imported, [("A.ARW".to_string(), 1)]);
+    assert_eq!(report.imported, ["A.ARW", "B.ARW"]);
     assert_eq!(report.unchanged, ["E.ARW"]);
-    assert_eq!(report.no_rating, ["C.ARW"]);
+    assert_eq!(report.no_decision, ["C.ARW"]);
     assert_eq!(
-        report.unsupported,
-        [("B.xmp".to_string(), "-1".to_string())]
+        report.unsupported_keep,
+        [("E.xmp".to_string(), "-1".to_string())]
     );
     let failed: Vec<&str> = report
         .failed
@@ -508,7 +514,7 @@ fn import_applies_only_valid_sidecar_ratings_after_the_whole_read() {
     assert!(status.pending && status.generation == generation + 1);
     let expected = [
         ("A.ARW", 1, true),
-        ("B.ARW", 3, false),
+        ("B.ARW", 3, true),
         ("C.ARW", 4, false),
         ("D.ARW", 4, false),
         ("E.ARW", 1, false),
@@ -549,10 +555,10 @@ fn rebuild_lets_a_foreign_sidecar_win_and_keeps_an_untouched_backup() {
     );
     let sidecars = [
         ("A.xmp", foreign),
-        ("B.xmp", turbocull_core::xmp::new_sidecar(2, false, 1)),
+        ("B.xmp", turbocull_core::xmp::new_sidecar(2, true, 1)),
         (
             "C.xmp",
-            turbocull_core::xmp::new_sidecar(5, false, u64::MAX >> 2),
+            turbocull_core::xmp::new_sidecar(5, true, u64::MAX >> 2),
         ),
     ];
     for (name, text) in &sidecars {
@@ -560,32 +566,40 @@ fn rebuild_lets_a_foreign_sidecar_win_and_keeps_an_untouched_backup() {
     }
     assert!(turbocull_core::xmp::has_extra_fields(&sidecars[0].1));
     let (mut session, keys) = rated_folder(&scratch, &[("A.ARW", 3), ("B.ARW", 4), ("C.ARW", 2)]);
-    let ratings = |session: &FolderSession| -> Vec<(String, u8)> {
+    let ratings = |session: &FolderSession| -> Vec<(String, u8, bool)> {
         session
             .reviewable_root_photos(None)
             .unwrap()
             .into_iter()
-            .map(|photo| (photo.relative_path, photo.rating))
+            .map(|photo| (photo.relative_path, photo.rating, photo.tagged))
             .collect()
     };
 
     let report = session
         .rebuild_database_from_xmp(&keys, &CancellationToken::default(), |_| {})
         .unwrap();
-    assert!(!report.cancelled && report.failed.is_empty(), "{report:?}");
-    let mut rebuilt = report.rebuilt.clone();
+    assert!(
+        !report.decisions.cancelled && report.decisions.failed.is_empty(),
+        "{report:?}"
+    );
+    assert_eq!(report.decisions.older, ["B.ARW"]);
+    let mut rebuilt = report.decisions.imported;
     rebuilt.sort();
-    assert_eq!(rebuilt, [("A.ARW".into(), 1), ("C.ARW".into(), 5)]);
+    assert_eq!(rebuilt, ["A.ARW", "C.ARW"]);
     assert_eq!(
         ratings(&session),
         [
-            ("A.ARW".into(), 1),
-            ("B.ARW".into(), 4),
-            ("C.ARW".into(), 5)
+            ("A.ARW".into(), 1, false),
+            ("B.ARW".into(), 4, false),
+            ("C.ARW".into(), 5, true)
         ]
     );
     // The backup holds the decisions from before the rebuild and was not written since.
-    let backup = PathBuf::from(report.backup_path.unwrap());
+    let backup = PathBuf::from(report.backup_path);
+    let next = session
+        .rebuild_database_from_xmp(&keys, &CancellationToken::default(), |_| {})
+        .unwrap();
+    assert_ne!(backup, Path::new(&next.backup_path));
     let copy = rusqlite::Connection::open(&backup).unwrap();
     let before: Vec<(String, u8)> = copy
         .prepare("SELECT relative_path, rating FROM photos ORDER BY relative_path")
@@ -609,4 +623,5 @@ fn rebuild_lets_a_foreign_sidecar_win_and_keeps_an_untouched_backup() {
     }
     drop(session);
     fs::remove_file(&backup).unwrap();
+    fs::remove_file(next.backup_path).unwrap();
 }

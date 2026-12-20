@@ -265,12 +265,12 @@ impl DesktopApp {
         }
     }
 
-    /// Freezes the scope of an XMP export, purge or import and asks to continue.
+    /// Freezes the scope of an XMP action and asks to continue.
     pub(crate) fn begin_xmp(&mut self, action: XmpAction) {
         if self.refuse_during_file_job() {
             return;
         }
-        if action != XmpAction::Import && !self.folder_write_enabled {
+        if matches!(action, XmpAction::Export | XmpAction::Purge) && !self.folder_write_enabled {
             self.job_error = Some(format!(
                 "XMP sidecars are written in this folder. {}.",
                 turbocull_egui::constants::READ_ONLY_FOLDER
@@ -319,12 +319,12 @@ impl DesktopApp {
         };
         let label = match action {
             XmpAction::Purge => "Purging XMP",
-            XmpAction::Export => "Exporting star ratings",
-            XmpAction::Import => "Importing star ratings",
+            XmpAction::Export => "Exporting XMP decisions",
+            XmpAction::Import => "Importing XMP decisions",
             XmpAction::Rebuild => "Rebuilding database from XMP",
         };
-        // An import changes the targets' decisions, so the viewer must not edit them meanwhile.
-        self.start_job_for(job, label, action == XmpAction::Import, targets);
+        let edits_decisions = matches!(action, XmpAction::Import | XmpAction::Rebuild);
+        self.start_job_for(job, label, edits_decisions, targets);
     }
 
     /// Up to three photos of the job targets for name examples.

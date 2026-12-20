@@ -113,18 +113,18 @@ fn xmp_export_and_purge_run_from_the_window_after_confirmation() {
     // Import reads sidecars only, so it needs no folder write consent. Both sidecars are
     // third-party ones: no `turbocull:updated_at` marker, which by design Section 11.2
     // means another application wrote last, so the sidecar wins.
-    let third_party = |rating: u8| {
+    let third_party = |rating: u8, keep: bool| {
         turbocull_core::xmp::without_marker(&turbocull_core::xmp::new_sidecar(
             rating,
-            false,
+            keep,
             1_700_000_000_000_000,
         ))
         .unwrap()
         .unwrap()
     };
-    let rejected = third_party(0).replace("Rating=\"0\"", "Rating=\"-1\"");
+    let rejected = third_party(0, false).replace("Rating=\"0\"", "Rating=\"-1\"");
     fs::write(folder.join("a.xmp"), &rejected).unwrap();
-    fs::write(folder.join("b.xmp"), third_party(3)).unwrap();
+    fs::write(folder.join("b.xmp"), third_party(3, true)).unwrap();
     app.folder_write_enabled = false;
     app.begin_xmp(XmpAction::Import);
     assert_eq!(
@@ -139,15 +139,18 @@ fn xmp_export_and_purge_run_from_the_window_after_confirmation() {
     );
     wait(&mut app);
     let message = app.job_message.clone().unwrap();
-    assert!(message.contains("Imported 1 star rating(s)"), "{message}");
+    assert!(
+        message.contains("Imported XMP decisions for 1 photo(s)"),
+        "{message}"
+    );
     let problems = app.job_error.clone().unwrap();
     assert!(problems.contains("a.xmp (-1)"), "{problems}");
     assert_eq!(
         app.photo_page
             .iter()
-            .map(|photo| (photo.relative_path.as_str(), photo.rating))
+            .map(|photo| (photo.relative_path.as_str(), photo.rating, photo.tagged))
             .collect::<Vec<_>>(),
-        [("a.ARW", 4), ("b.ARW", 3)]
+        [("a.ARW", 4, false), ("b.ARW", 3, true)]
     );
     assert_eq!(fs::read_to_string(folder.join("a.xmp")).unwrap(), rejected);
     drop(app);
@@ -291,11 +294,11 @@ fn xmp_export_writes_the_keep_flag_and_marker_and_purge_removes_only_what_it_may
     )
     .unwrap();
     let report = owner
-        .import_ratings_from_xmp(&targets, &CancellationToken::default(), |_| {})
+        .import_decisions_from_xmp(&targets, &CancellationToken::default(), |_| {})
         .unwrap();
     assert_eq!(report.older, ["older.ARW"]);
     assert_eq!(report.unchanged, ["ours.ARW", "theirs.ARW"]);
-    assert_eq!(report.imported, [("fresh.ARW".into(), 2)]);
+    assert_eq!(report.imported, ["fresh.ARW"]);
     assert!(report.failed.is_empty(), "{report:?}");
 
     // Purge: ours holds nothing but what TurboCull wrote, so the file goes. Theirs keeps

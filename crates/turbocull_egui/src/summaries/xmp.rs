@@ -6,7 +6,7 @@ use crate::platform::xmp::{XmpExportReport, XmpImportReport, XmpPurgeReport, Xmp
 /// XMP export summary.
 pub fn xmp_export_summary(report: XmpExportReport) -> (String, Vec<String>) {
     let mut message = format!(
-        "XMP star ratings: {} sidecar(s) created, {} updated, {} already current.",
+        "XMP ratings and Keep flags: {} sidecar(s) created, {} updated, {} already current.",
         report.created.len(),
         report.updated.len(),
         report.unchanged.len()
@@ -35,8 +35,9 @@ pub fn xmp_export_summary(report: XmpExportReport) -> (String, Vec<String>) {
 /// XMP purge summary.
 pub fn xmp_purge_summary(report: XmpPurgeReport) -> (String, Vec<String>) {
     let mut message = format!(
-        "Purge XMP removed {} sidecar(s) TurboCull created; ratings in TurboCull are unchanged.",
-        report.removed.len()
+        "Purge XMP removed {} sidecar(s) TurboCull created and stripped the TurboCull marker from {} other sidecar(s). Database decisions are unchanged.",
+        report.removed.len(),
+        report.markers_removed.len(),
     );
     if report.cancelled {
         message.push_str(" Cancelled.");
@@ -56,19 +57,28 @@ pub fn xmp_purge_summary(report: XmpPurgeReport) -> (String, Vec<String>) {
 pub fn xmp_import_summary(report: XmpImportReport) -> (String, Vec<String>) {
     if report.cancelled {
         return (
-            "Import Star Ratings cancelled; no rating was changed.".into(),
+            "XMP import cancelled; no decisions changed.".into(),
             Vec::new(),
         );
     }
-    let mut message = format!(
-        "Imported {} star rating(s) from XMP sidecars; {} already matched, {} had no rating (kept as they were). Sync Now to publish them.",
+    let message = format!(
+        "Imported XMP decisions for {} photo(s). {}",
         report.imported.len(),
-        report.unchanged.len(),
-        report.no_rating.len()
+        decision_counts(&report),
     );
-    if let Some((photo, rating)) = report.imported.first() {
-        message.push_str(&format!(" For example {photo} is now {rating} star(s)."));
-    }
+    (message, decision_problems(report))
+}
+
+fn decision_counts(report: &XmpImportReport) -> String {
+    format!(
+        "{} already matched, {} had no rating or Keep flag, {} had an older sidecar.",
+        report.unchanged.len(),
+        report.no_decision.len(),
+        report.older.len(),
+    )
+}
+
+fn decision_problems(report: XmpImportReport) -> Vec<String> {
     let mut problems = Vec::new();
     if !report.unsupported.is_empty() {
         let values: Vec<String> = report
@@ -78,6 +88,17 @@ pub fn xmp_import_summary(report: XmpImportReport) -> (String, Vec<String>) {
             .collect();
         problems.push(format!(
             "Not imported, ratings other than 0-5 are left in the sidecar: {}.",
+            list_names(&values)
+        ));
+    }
+    if !report.unsupported_keep.is_empty() {
+        let values: Vec<String> = report
+            .unsupported_keep
+            .into_iter()
+            .map(|(name, value)| format!("{name} ({value})"))
+            .collect();
+        problems.push(format!(
+            "Unsupported Keep flags left unchanged: {}.",
             list_names(&values)
         ));
     }
@@ -89,45 +110,25 @@ pub fn xmp_import_summary(report: XmpImportReport) -> (String, Vec<String>) {
             .collect();
         problems.push(format!("Not imported: {}.", list_names(&failed)));
     }
-    (message, problems)
+    problems
 }
 
 /// XMP rebuild summary.
 pub fn xmp_rebuild_summary(report: XmpRebuildReport) -> (String, Vec<String>) {
-    if report.cancelled {
+    if report.decisions.cancelled {
         return (
-            "Rebuild Database From XMP cancelled; no database was replaced.".into(),
+            format!(
+                "Rebuild from XMP cancelled; no decisions changed. Backup: {}.",
+                report.backup_path
+            ),
             Vec::new(),
         );
     }
-    let mut message = format!(
-        "Rebuilt database from {} sidecar(s); {} had no rating, backup at {}.",
-        report.rebuilt.len(),
-        report.no_rating.len(),
-        report.backup_path.as_deref().unwrap_or("unknown")
+    let message = format!(
+        "Restored XMP decisions for {} photo(s). {} Backup: {}.",
+        report.decisions.imported.len(),
+        decision_counts(&report.decisions),
+        report.backup_path,
     );
-    if let Some((photo, rating)) = report.rebuilt.first() {
-        message.push_str(&format!(" For example {photo} is now {rating} star(s)."));
-    }
-    let mut problems = Vec::new();
-    if !report.unsupported.is_empty() {
-        let values: Vec<String> = report
-            .unsupported
-            .into_iter()
-            .map(|(name, value)| format!("{name} ({value})"))
-            .collect();
-        problems.push(format!(
-            "Not imported, ratings other than 0-5 are left in the sidecar: {}.",
-            list_names(&values)
-        ));
-    }
-    if !report.failed.is_empty() {
-        let failed: Vec<String> = report
-            .failed
-            .into_iter()
-            .map(|(photo, reason)| format!("{photo} ({reason})"))
-            .collect();
-        problems.push(format!("Failed: {}.", list_names(&failed)));
-    }
-    (message, problems)
+    (message, decision_problems(report.decisions))
 }

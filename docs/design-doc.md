@@ -46,9 +46,9 @@
   - [10.3 Controls & Collision Policy](#103-controls--collision-policy)
   - [10.4 Shared EXIF-Based Naming & Destination Routing](#104-shared-exif-based-naming--destination-routing)
   - [10.5 Plain File Operations](#105-plain-file-operations)
-- [11. Optional Ratings-Only XMP](#11-optional-ratings-only-xmp)
-  - [11.1 Export Star Ratings](#111-export-star-ratings)
-  - [11.2 Import Ratings & Rebuild Database](#112-import-ratings--rebuild-database)
+- [11. Optional XMP Interchange](#11-optional-xmp-interchange)
+  - [11.1 Export Ratings and Keep Flags](#111-export-ratings-and-keep-flags)
+  - [11.2 Import Decisions & Rebuild Database](#112-import-decisions--rebuild-database)
   - [11.3 Ownership-Aware Purge XMP](#113-ownership-aware-purge-xmp)
 - [12. Portable Filesystem & Job Contracts](#12-portable-filesystem--job-contracts)
 - [13. Views, Filtering & Configuration](#13-views-filtering--configuration)
@@ -109,7 +109,7 @@ TurboCull is an open-source, lightweight photo culling application for high-volu
 - **PRN-06** **Embedded-preview fast path:** Extract embedded JPEGs with supported container parsers and decode at a suitable scale. Never develop sensor RAW data automatically. A warning and explicit session-wide approval enable the slower viewing fallback when no usable preview exists. Desktop v1 preview-to-JPEG conversion uses only source or embedded JPEG pixels; a previewless RAW-render conversion fallback is future scope.
 - **PRN-07** **Durable decision state:** a writable folder keeps its decisions directly in the folder's `.turbocull.db` (**direct mode**, the default). A read-only folder keeps them in an OS-local SQLite database and publishes `.turbocull.db` by synchronization (**local-copy mode**). Section 14.0 selects the mode. Both databases hold decisions and minimal supporting metadata, never thumbnail blobs. They are not disposable caches.
 - **PRN-08** **Single writer per folder:** Independent instances may cull different folders. An exclusive folder-session lock stops a second instance from opening the same folder for culling, including through path aliases.
-- **PRN-09** **Database-first interchange:** XMP is optional and ratings-only. Export, import, rebuild from XMP, and ownership-checked Purge XMP are explicit actions, separate from automatic database synchronization.
+- **PRN-09** **Database-first interchange:** XMP optionally exchanges star ratings and Keep flags. Export, import, rebuild from XMP, and ownership-checked Purge XMP are explicit actions, separate from automatic database synchronization.
 - **PRN-10** **Non-destructive culling:** No photo-delete command. No metadata or generated identifier is written into source image contents. Explicit renames/moves, move-source removal after success, owned-sidecar purging and confirmed database cleanup each have their own safeguards.
 - **PRN-11** **Configurable behaviour:** User-facing thresholds, cache sizes, resolution policies, controls and navigation preferences are validated settings with documented defaults, not scattered magic values. Safety invariants (for example, preserving ambiguous matches) are not options.
 - **PRN-12** **Portable core:** Business logic does not depend on UI, GPU, absolute paths or mandatory volume IDs. Design capability-aware filesystem and job contracts now. Native mobile frontends come later; zero refactoring is not promised.
@@ -222,7 +222,7 @@ Find design rules by their ID prefix.
 | `UI` | Views, filter, sort, navigation | [Jump to section](#13-views-filtering--configuration) | 13.1, 13.2 | UI-01..UI-80 |
 | `VER` | Profiling and verification | [Jump to section](#17-profiling--verification) | 17 | VER-01..VER-24 |
 | `XFR` | Copy, move, rename jobs | [Jump to section](#10-recoverable-copy-move--rename) | 10.1-10.3 | XFR-01..XFR-69 |
-| `XMP` | Ratings-only XMP | [Jump to section](#11-optional-ratings-only-xmp) | 11 | XMP-01..XMP-40 |
+| `XMP` | Star ratings and Keep flags | [Jump to section](#11-optional-xmp-interchange) | 11 | XMP-01..XMP-40 |
 
 ## 2. System Architecture & Cargo Workspace Layout
 
@@ -923,34 +923,36 @@ CREATE INDEX IF NOT EXISTS idx_photos_capture ON photos(capture_time, capture_su
 - **PLF-17** **Convert** uses a separately chosen source folder (Section 16.1) and the concurrent-conversion rules EXP-48 to EXP-52.
 - **PLF-18** *(1.8.2)* **App close with waiting plain jobs:** the close question (XFR-61) also offers **Close After Current Job**. **Wait and Close** runs every waiting job, then closes. **Close After Current Job** removes the waiting jobs (nothing changed) and closes when the running jobs end. **Force Stop Jobs and Close** removes the waiting jobs and cancels the running ones. Waiting jobs keep starting while the question is open.
 
-## 11. Optional Ratings-Only XMP
+<a id="11-optional-ratings-only-xmp"></a>
 
-- **XMP-01** SQLite is authoritative for culling state. No automatic XMP writing during culling, idle database sync or shutdown. XMP operations are explicit background jobs with progress, cancellation and a clear scope (selected photos or current folder). XMP menu actions confirm in a modal window (Section 13.1).
+## 11. Optional XMP Interchange
 
-### 11.1 Export Star Ratings
+- **XMP-01** SQLite is authoritative for culling state. No automatic XMP writing during culling, idle database sync or shutdown. **Selected photos** uses the displayed photo when nothing else is selected; **Whole folder** ignores the current filter. Switching scope keeps the XMP menu open. Choosing an action closes the menu and opens a modal confirmation (Section 13.1). Confirmed actions run as background jobs with progress and cancellation.
 
-- **XMP-02** Write only `xmp:Rating` values 0-5. Export a reset to zero as well as positive ratings; exporting only rated photos would leave stale external stars.
-- **XMP-03** Do not map the Keep flag to `photoshop:Urgency`. Do not export stack membership or processing settings.
+### 11.1 Export Ratings and Keep Flags
+
+- **XMP-02** Write `xmp:Rating` values 0-5, including zero to clear stale external stars.
+- **XMP-03** Write the Keep flag as `xmp:Pick`, not `photoshop:Urgency`. Do not export stack membership or processing settings.
 - **XMP-04** Parse existing XMP with a structured XML API. Preserve unknown properties, namespaces and editor adjustments. Stage and publish updates safely; never alter image contents. Report parse failures; never replace the file with an empty sidecar.
 - **XMP-05** Export the selection or the current folder, as explicitly chosen. Check image-to-sidecar naming and RAW+JPEG basename collisions before writing. Never overwrite a sidecar on an ambiguous association.
 - **XMP-06** `xmp:Rating` is the common exchange property; it does not guarantee that every editor reads every sidecar. Validate named editor/file-type workflows (including metadata refresh, and proprietary RAW versus JPEG/DNG differences) before documenting compatibility.
 
-### 11.2 Import Ratings & Rebuild Database
+### 11.2 Import Decisions & Rebuild Database
 
-- **XMP-07** **Import Star Ratings** and **Rebuild Database From Images and XMP** are explicit actions. Show the scope and a **Continue** / **Cancel** confirmation first. Finding sidecars during a scan never overwrites the database.
-- **XMP-08** Import only valid 0-5 ratings associated unambiguously with images.
-- **XMP-09** A missing rating is not an instruction to clear an existing rating.
-- **XMP-10** Unsupported values, including `-1` (rejected), stay in the sidecar and are reported. They never become stars or a new reject state.
-- **XMP-11** A confirmed import is a new user decision; it updates the photo's `updated_at`.
-- **XMP-12** Ordinary import changes ratings only; unrelated fields are not reset.
-- **XMP-13** The Keep flag is written and read by the sidecar policy but is **not imported yet**; import applies ratings only.
+- **XMP-07** **Import Ratings and Keep Flags** and **Rebuild Database From XMP** show the target count and a **Continue** / **Cancel** confirmation. Scans never import sidecars.
+- **XMP-08** Import `xmp:Rating` values 0-5 and `xmp:Pick` values `0` and `1` from unambiguously associated sidecars.
+- **XMP-09** Missing fields leave their corresponding database fields unchanged.
+- **XMP-10** Unsupported values, including `-1` (rejected), are reported and leave their corresponding fields unchanged. A valid rating or Keep flag can still be imported independently.
+- **XMP-11** A changed rating or Keep flag is committed as a new decision with a new `updated_at`.
+- **XMP-12** Import and rebuild leave groups and other unrelated fields unchanged.
+- **XMP-13** Import and rebuild never write photos or sidecars. In read-only source mode they update the local working database; export and purge still require folder write access.
 
 **Sidecar fields and ownership marker**
 
 - **XMP-14** `xmp:Rating`: star rating.
 - **XMP-15** `xmp:Pick`: Keep flag. `1` = keep, `0` = unflagged, `-1` = rejected.
 - **XMP-16** `turbocull:updated_at` (`{https://turbocull.org/ns/1.0/}updated_at`): the ownership marker **and** the update time. It holds the same microsecond UTC value the database stores in `updated_at` (`utc_now_micros()`, strictly increasing per session), so the two compare directly. The name is chosen so no other application is likely to write or keep it.
-- **XMP-17** Ownership is recognized only by this marker, never by a `CreatorTool` label (other applications can write that).
+- **XMP-17** Neither the marker nor a `CreatorTool` label proves that TurboCull created the sidecar. Deletion requires the database evidence in XMP-32 and XMP-35.
 
 | ID | Situation | Behaviour |
 | :--- | :--- | :--- |
@@ -962,33 +964,33 @@ CREATE INDEX IF NOT EXISTS idx_photos_capture ON photos(capture_time, capture_su
 
 **Conflict rules**
 
-- **XMP-23** **Import:** a sidecar with **no** marker was written by another application and **always wins**. The user keeps ratings in step between tools; a marker-free sidecar cannot be told apart from a file another tool copied. With a marker, the latest `turbocull:updated_at` wins; an equal stamp goes to the sidecar. A sidecar with fields beyond rating/keep/marker wins regardless of marker. This states which copy is newer; it does not claim TurboCull detects every external edit.
-- **XMP-24** **Export:** always write rating, keep and `updated_at`; never touch other fields. If no sidecar or no marker exists, TurboCull's value is written.
+- **XMP-23** **Import:** a sidecar with no marker wins. With a marker, the later `turbocull:updated_at` wins, and a tie goes to the sidecar. **Rebuild** also prefers a sidecar with extra fields regardless of marker age. These rules do not detect every external edit.
+- **XMP-24** **Export:** write the database rating, Keep flag and `updated_at`, subject to XMP-21. Preserve unrelated fields.
 
 **Rebuild Database From XMP** ("Rebuild Database From XMP..." in the XMP menu, with a confirmation showing the backup location)
 
-1. **XMP-25** Create a dated backup copy of the database being rebuilt (OS-local state, or `.turbocull.db` at the destination), in the same location. In direct mode (Section 14.0) the database being rebuilt is the folder's `.turbocull.db`, so the backup is `.turbocull.db.backup-<unix seconds>` in the photo folder.
-2. **XMP-26** Read matching metadata from images and ratings from sidecars, with the import conflict rules above.
-3. **XMP-27** Replace the current database with the rebuilt one.
+1. **XMP-25** Create a uniquely named SQLite backup beside the working database. In direct mode this is `.turbocull.db.backup-<id>` in the photo folder.
+2. **XMP-26** Read ratings and Keep flags from matching sidecars using the rebuild conflict rule above.
+3. **XMP-27** Restore the winning decisions in one transaction without replacing the rest of the database.
 
-- **XMP-28** A rebuild cannot restore TurboCull-only tags, manual stacks, history or sidecar ownership records.
-- **XMP-29** A rebuild cannot restore a decision that another application holds only in a sidecar TurboCull never wrote; that decision was never in the database.
-- **XMP-30** Preserve existing recoverable state before replacing a database.
-- **XMP-31** No earlier builds produced marker-less TurboCull sidecars, so no migration is needed.
+- **XMP-28** Rebuild does not reconstruct missing manual stacks, history or sidecar ownership records.
+- **XMP-29** An unambiguous third-party sidecar can restore supported ratings and Keep flags even if TurboCull never wrote it.
+- **XMP-30** Keep the pre-rebuild backup even when the job is cancelled after backing up.
+- **XMP-31** Marker-free sidecars need no migration and are not proof of TurboCull ownership.
 
 ### 11.3 Ownership-Aware Purge XMP
 
 Purge XMP is a required operation.
 
 - **XMP-32** **Delete** a sidecar only when all are true: TurboCull has a trustworthy record that it created the file; its current bytes equal the last eligible contents TurboCull wrote; it holds nothing but the three TurboCull fields.
-- **XMP-33** **Otherwise remove only TurboCull's marker**, leaving the rest of the file byte for byte. TurboCull cannot tell whether a rating in it came from TurboCull or from another application.
+- **XMP-33** If a sidecar is not eligible for deletion but contains an unambiguous TurboCull marker, remove only that marker when safe. Keep the rest of the file byte for byte. A digest mismatch against a previously eligible write revokes eligibility and leaves the file untouched on that run.
 - **XMP-34** A sidecar with no marker has nothing of TurboCull's to remove; report it as kept.
 - **XMP-35** Store the sidecar locator, creation ownership, purge eligibility and last-written content digest in the database. A `CreatorTool` label alone is not proof of ownership.
-- **XMP-36** Never purge pre-existing sidecars, files modified by another tool, unknown sidecars, or sidecars without ownership records after a database rebuild. Preserve and report them.
+- **XMP-36** Never delete pre-existing sidecars, files modified by another tool, unknown sidecars, or sidecars without ownership records after a database rebuild. Preserve and report them.
 - **XMP-37** Before an export updates an owned sidecar, compare it with the recorded digest. External changes revoke purge eligibility. A later rating update never makes preserved third-party metadata eligible for deletion.
 - **XMP-38** Read and check candidates in a bounded background job with progress and cancellation. Revalidate immediately before removal. This costs I/O, especially on cards; no zero-cost claim. Advisory locks cannot prevent every external race.
 - **XMP-39** Managed transfers carry ownership only with verified database/sidecar state. An uncertain merge never upgrades ownership or restores revoked eligibility.
-- **XMP-40** Purge does not remove ratings from the database and is not a photo-delete operation.
+- **XMP-40** Purge reports deleted sidecars, stripped markers and reasons for keeping other sidecars. It never changes database decisions or deletes photos.
 
 ## 12. Portable Filesystem & Job Contracts
 
@@ -1593,7 +1595,7 @@ Buttons: **Proceed With RAW Rendering** and **Cancel**.
 | **VER-14** | **Metadata identity** | Missing original filename/subseconds/serial; identical bodies; identical burst exposures; ambiguous matches; managed and external renames; reused paths never silently transfer decisions. |
 | **VER-15** | **Database merge** | Union of disjoint edits; latest per-photo timestamps; equal-time conflicts; stack membership preservation; snapshot generations; complete portable snapshots with WAL-active local state. |
 | **VER-16** | **Persistence/recovery** | Interrupted rename/copy/move/conversion stages; source/destination failures; full/read-only/disconnected media; close without sync; Wait/Cancel Closing/Force Stop with active jobs; retained recoverable journals; retained unsynced databases; deletion only after a clean closed session. |
-| **VER-17** | **XMP** | Selected/all export; rating reset to zero; confirmed import/rebuild; unsupported rejected ratings; unknown-property preservation; naming collisions; purge refusal for pre-existing/modified/unowned sidecars. |
+| **VER-17** | **XMP** | Scope switching and confirmation; rating reset to zero; independent rating and Keep restore; missing and unsupported fields; rebuild backup; unknown-property preservation; naming collisions; purge deletion and marker removal reported separately; pre-existing, modified and unowned sidecars protected from deletion. |
 | **VER-18** | **UI/workflows** | Combined filters and EXIF sorts; group/single selection; uniform bulk flag/rating changes with the other field unchanged; multi-photo drag/drop; collapse/restore in both previews; pane resize/detach/reattach; editable shortcuts; paced skimming (tap versus hold, start delay, interval, wait for draw, stop on error); step zoom around the pointer (button/key/wheel ratios); per-photo initial view modes; drag and Shift+arrow panning; numeric values only as validated text fields; auto-advance off by default. |
 | **VER-19** | **Transfers/naming** | Distinct in-place rename and optional copy/move rename; JPEG and RAW primaries with sidecars; destination DB subset/merge; static and metadata-routed leaves; timezone conversion across date boundaries; case-insensitive collisions; rename cycles; pause/resume/cancel; native/buffered paths with no premature source deletion. |
 | **VER-20** | **JPEG export** | Explicit and folder-open-triggered all-folder input snapshots; session-retained configuration; embedded-preview-only RAW handling; configurable maximum edge (initially 2048 px); aspect ratio/no crop; all orientation cases; unchanged size for smaller previews; strict no-upscaling at every maximum; static and per-photo leaf routing; stable output renaming; bottom progress; collision/close/cancellation handling; no mutation of originals. |

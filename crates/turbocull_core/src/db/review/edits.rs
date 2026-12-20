@@ -1,6 +1,7 @@
-//! Cursors, key lists, selected-photo states, bulk edits and rating import.
+//! Cursors, key lists, selected-photo states, bulk edits and XMP import.
 
 use super::*;
+use crate::xmp::SidecarDecision;
 
 impl LocalDatabase {
     /// The record's position in `order`, independent of any filter, so navigation can
@@ -208,32 +209,35 @@ impl LocalDatabase {
         })
     }
 
-    /// Applies confirmed imported star ratings (design Section 11.2) in one transaction:
-    /// each differing rating becomes a new decision newer than the one it replaces; Keep and
-    /// groups are unchanged. Any target that is no longer reviewable aborts the whole import.
-    pub fn import_ratings(
+    /// Applies confirmed XMP decisions in one transaction, leaving absent fields and groups
+    /// unchanged. Any target that is no longer reviewable aborts the whole import.
+    pub fn import_xmp_decisions(
         &mut self,
-        ratings: &[(PhotoRecordKey, u8)],
+        decisions: &[(PhotoRecordKey, SidecarDecision)],
     ) -> Result<BulkEditOutcome, DatabaseError> {
-        self.import_ratings_at(ratings, utc_now_micros()?)
+        self.import_xmp_decisions_at(decisions, utc_now_micros()?)
     }
 
-    pub(crate) fn import_ratings_at(
+    pub(crate) fn import_xmp_decisions_at(
         &mut self,
-        ratings: &[(PhotoRecordKey, u8)],
+        decisions: &[(PhotoRecordKey, SidecarDecision)],
         now: i64,
     ) -> Result<BulkEditOutcome, DatabaseError> {
         if !self.bound {
             return Err(DatabaseError::UnboundFolder);
         }
-        if let Some(&(_, rating)) = ratings.iter().find(|(_, rating)| *rating > 5) {
+        if let Some(rating) = decisions
+            .iter()
+            .filter_map(|(_, decision)| decision.rating)
+            .find(|&rating| rating > 5)
+        {
             return Err(DatabaseError::InvalidRating(rating));
         }
-        if ratings.is_empty() {
+        if decisions.is_empty() {
             return Err(DatabaseError::InvalidBulkEdit);
         }
-        let mut unique = HashSet::with_capacity(ratings.len());
-        if !ratings
+        let mut unique = HashSet::with_capacity(decisions.len());
+        if !decisions
             .iter()
             .all(|(key, _)| unique.insert(&key.relative_path))
         {
@@ -246,21 +250,23 @@ impl LocalDatabase {
         let mut newest = self.last_edit_at;
         {
             let mut statement = transaction.prepare(&format!(
-                "SELECT photos.rating, photos.updated_at
+                "SELECT photos.rating, photos.tagged, photos.updated_at
                  FROM photos JOIN local_photo_versions AS versions USING (relative_path)
                  WHERE {REVIEWABLE_ROOT} AND photos.metadata_hash = ?1
                    AND photos.relative_path = ?2"
             ))?;
-            for (key, rating) in ratings {
-                let (old, updated_at): (u8, i64) = statement
+            for (key, decision) in decisions {
+                let (rating, keep, updated_at): (u8, bool, i64) = statement
                     .query_row(params![key.metadata_hash, key.relative_path], |row| {
-                        Ok((row.get(0)?, row.get(1)?))
+                        Ok((row.get(0)?, row.get(1)?, row.get(2)?))
                     })
                     .optional()?
                     .ok_or(DatabaseError::PhotoNotFound)?;
-                if old != *rating {
+                if decision.rating.is_some_and(|value| value != rating)
+                    || decision.keep.is_some_and(|value| value != keep)
+                {
                     newest = newest.max(updated_at);
-                    changed.push((key, *rating));
+                    changed.push((key, decision));
                 }
             }
         }
@@ -282,14 +288,16 @@ impl LocalDatabase {
             .ok_or(DatabaseError::GenerationExhausted)?;
         {
             let mut statement = transaction.prepare(
-                "UPDATE photos SET rating = ?3, updated_at = ?4
+                "UPDATE photos SET rating = COALESCE(?3, rating), tagged = COALESCE(?4, tagged),
+                 updated_at = ?5
                  WHERE metadata_hash = ?1 AND relative_path = ?2",
             )?;
-            for (key, rating) in &changed {
+            for (key, decision) in &changed {
                 statement.execute(params![
                     key.metadata_hash,
                     key.relative_path,
-                    rating,
+                    decision.rating,
+                    decision.keep,
                     updated_at
                 ])?;
             }

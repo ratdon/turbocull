@@ -50,7 +50,8 @@ impl DesktopApp {
             }
         });
         if self.folder.is_some() {
-            ui.menu_button("XMP ⏷", |ui| self.xmp_menu(ui, act));
+            let response = ui.button("XMP ⏷");
+            dropdown(&response, |ui| self.xmp_menu(ui, act));
         }
     }
 

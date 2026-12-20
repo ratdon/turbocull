@@ -139,7 +139,7 @@ fn invalid_or_stale_bulk_targets_change_nothing() {
 }
 
 #[test]
-fn imported_ratings_are_new_decisions_that_keep_the_keep_flag() {
+fn xmp_import_updates_only_supplied_fields_as_one_new_decision_batch() {
     let mut fixture = Fixture::new();
     let mut keys = Vec::new();
     for name in ["a.ARW", "b.ARW", "c.ARW"] {
@@ -153,44 +153,55 @@ fn imported_ratings_are_new_decisions_that_keep_the_keep_flag() {
     fixture.decide("b.ARW", &keys[1].metadata_hash.clone(), 4, false);
     let generation = fixture.generation();
     let (_, _, b_at) = fixture.decision("b.ARW");
+    use crate::xmp::SidecarDecision;
+    let stars = |value| SidecarDecision {
+        rating: Some(value),
+        keep: None,
+    };
     // A wall clock behind the last edit still yields a strictly newer decision.
     assert_eq!(
         fixture
             .database
-            .import_ratings_at(
+            .import_xmp_decisions_at(
                 &[
-                    (keys[0].clone(), 5),
-                    (keys[1].clone(), 4),
-                    (keys[2].clone(), 0)
+                    (keys[0].clone(), stars(5)),
+                    (
+                        keys[1].clone(),
+                        SidecarDecision {
+                            rating: None,
+                            keep: Some(true)
+                        }
+                    ),
+                    (keys[2].clone(), stars(0))
                 ],
                 1
             )
             .unwrap(),
         BulkEditOutcome::Changed {
-            photos: 1,
+            photos: 2,
             updated_at: b_at + 1,
             generation: generation + 1
         }
     );
     assert_eq!(fixture.decision("a.ARW"), (5, true, b_at + 1));
-    assert_eq!(fixture.decision("b.ARW"), (4, false, b_at));
+    assert_eq!(fixture.decision("b.ARW"), (4, true, b_at + 1));
     assert_eq!(fixture.decision("c.ARW").0, 0);
     assert_eq!(
         fixture
             .database
-            .import_ratings(&[(keys[0].clone(), 5)])
+            .import_xmp_decisions(&[(keys[0].clone(), stars(5))])
             .unwrap(),
         BulkEditOutcome::Unchanged
     );
     let mut stale = keys[1].clone();
     stale.metadata_hash.push('0');
     for invalid in [
-        vec![(keys[2].clone(), 3), (stale, 3)],
-        vec![(keys[2].clone(), 3), (keys[2].clone(), 1)],
-        vec![(keys[2].clone(), 6)],
+        vec![(keys[2].clone(), stars(3)), (stale, stars(3))],
+        vec![(keys[2].clone(), stars(3)), (keys[2].clone(), stars(1))],
+        vec![(keys[2].clone(), stars(6))],
         Vec::new(),
     ] {
-        assert!(fixture.database.import_ratings(&invalid).is_err());
+        assert!(fixture.database.import_xmp_decisions(&invalid).is_err());
     }
     assert_eq!(fixture.decision("c.ARW").0, 0);
     assert_eq!(fixture.generation(), generation + 1);

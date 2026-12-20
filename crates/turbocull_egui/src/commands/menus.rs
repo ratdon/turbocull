@@ -200,19 +200,26 @@ impl DesktopApp {
                 ui.separator();
                 self.menu_item(
                     ui,
-                    "Export Star Ratings to XMP...",
+                    "Export Ratings and Keep Flags to XMP...",
                     Command::ExportXmp,
                     None,
                     &mut picked,
                 );
                 self.menu_item(
                     ui,
-                    "Import Star Ratings from XMP...",
+                    "Import Ratings and Keep Flags from XMP...",
                     Command::ImportXmp,
                     None,
                     &mut picked,
                 );
                 self.menu_item(ui, "Purge XMP...", Command::PurgeXmp, None, &mut picked);
+                self.menu_item(
+                    ui,
+                    "Rebuild Database From XMP...",
+                    Command::RebuildXmp,
+                    None,
+                    &mut picked,
+                );
                 ui.separator();
                 let unread = self.problems.unread();
                 let problems_label = if unread == 0 {

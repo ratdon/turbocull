@@ -73,6 +73,13 @@ pub enum SidecarKeep {
     Unsupported(String),
 }
 
+/// Supported fields supplied by a sidecar. Missing fields leave the decision unchanged.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct SidecarDecision {
+    pub rating: Option<u8>,
+    pub keep: Option<bool>,
+}
+
 /// The TurboCull update marker: microseconds since the Unix epoch, the same value the database
 /// stores in `updated_at`.
 #[derive(Clone, Debug, Eq, PartialEq)]

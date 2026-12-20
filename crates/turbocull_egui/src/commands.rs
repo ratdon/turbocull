@@ -67,6 +67,7 @@ pub(super) enum Command {
     ExportXmp,
     ImportXmp,
     PurgeXmp,
+    RebuildXmp,
     Shortcuts,
     About,
     /// Help pages and the bug-report helpers (owner decision 2026-10-31 (c)).
@@ -340,7 +341,7 @@ impl DesktopApp {
                     "Replace is not offered for renames; choose another collision option",
                 )
             }
-            Command::ExportXmp | Command::ImportXmp | Command::PurgeXmp => {
+            Command::ExportXmp | Command::ImportXmp | Command::PurgeXmp | Command::RebuildXmp => {
                 require(folder, NO_FOLDER)?;
                 require(self.selected_review.is_none(), IN_REVIEW)?;
                 scan_free()?;
@@ -354,7 +355,8 @@ impl DesktopApp {
                     "Select photos, or choose Whole folder in the XMP section",
                 )?;
                 require(
-                    command == Command::ImportXmp || self.folder_write_enabled,
+                    matches!(command, Command::ImportXmp | Command::RebuildXmp)
+                        || self.folder_write_enabled,
                     NO_FOLDER_WRITES,
                 )
             }
@@ -524,6 +526,7 @@ impl DesktopApp {
             Command::ExportXmp => self.begin_xmp(XmpAction::Export),
             Command::ImportXmp => self.begin_xmp(XmpAction::Import),
             Command::PurgeXmp => self.begin_xmp(XmpAction::Purge),
+            Command::RebuildXmp => self.begin_xmp(XmpAction::Rebuild),
             Command::Shortcuts => self.help_page = Some(HelpPage::Shortcuts),
             Command::About => self.help_page = Some(HelpPage::About),
             Command::GettingStarted => self.help_page = Some(HelpPage::GettingStarted),

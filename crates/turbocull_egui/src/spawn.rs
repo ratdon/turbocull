@@ -353,7 +353,7 @@ fn spawn_file_job_with(
                             progress,
                         )?),
                         XmpAction::Import => JobOutcome::XmpImport(
-                            source.import_ratings_from_xmp(&targets, &cancellation, progress)?,
+                            source.import_decisions_from_xmp(&targets, &cancellation, progress)?,
                         ),
                         XmpAction::Rebuild => JobOutcome::XmpRebuild(
                             source.rebuild_database_from_xmp(&targets, &cancellation, progress)?,
